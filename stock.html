@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Blossom · Stock</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bordo:#8b1a4a;--bordo2:#6d1339;--bordo3:#a8225a;
+  --rose:#f5e0ea;--rose2:#fdf5f9;
+  --verde:#1a5c2e;--verde-l:#e8f5ed;--verde-m:rgba(26,92,46,.18);
+  --rojo:#9e2020;--rojo-l:#fceaea;--rojo-m:rgba(158,32,32,.18);
+  --am:#6b4200;--am-l:#fff5e0;
+  --gris:#f8f6f7;--tx:#1a0f14;--tx2:#6b4a57;--tx3:#b09aa8;
+  --sf:#fff;--br:#e8dde4;--br2:#d4c4cc;
+  --r:14px;--rs:10px;
+  --shadow:0 2px 12px rgba(139,26,74,.08);
+  --shadow2:0 4px 24px rgba(139,26,74,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);min-height:100vh;overscroll-behavior:none;}
+.app{max-width:430px;margin:0 auto;min-height:100vh;}
+
+/* HDR */
+.hdr{background:linear-gradient(135deg,var(--bordo2),var(--bordo3));color:#fff;padding:16px 16px 12px;position:sticky;top:0;z-index:100;box-shadow:0 2px 16px rgba(139,26,74,.25);}
+.hdr h1{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;}
+.hdr-sub{font-size:10px;opacity:.7;margin-top:2px;}
+.hdr-row{display:flex;align-items:center;justify-content:space-between;}
+.sync-wrap{display:flex;align-items:center;gap:5px;font-size:9px;opacity:.8;}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;transition:background .4s;}
+.sync-dot.off{background:#f87171;}
+.sync-dot.spin{background:#fbbf24;animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ACTIONS */
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:14px 13px 0;}
+.btn-action{border:none;border-radius:var(--r);padding:14px 10px;font-family:'Montserrat',sans-serif;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:opacity .15s;}
+.btn-action:active{opacity:.75;}
+.btn-cos{background:var(--verde-l);border:1.5px solid var(--verde-m);color:var(--verde);}
+.btn-sal{background:var(--rojo-l);border:1.5px solid var(--rojo-m);color:var(--rojo);}
+
+/* STOCK CARDS */
+.section-tit{font-size:9.5px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.07em;padding:14px 13px 8px;}
+.stock-grid{display:flex;flex-direction:column;gap:8px;padding:0 13px;}
+.stock-card{background:var(--sf);border-radius:var(--r);padding:13px 15px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;}
+.stock-flor{flex:1;min-width:0;}
+.stock-nom{font-size:14px;font-weight:700;color:var(--tx);}
+.stock-row{display:flex;gap:12px;margin-top:5px;flex-wrap:wrap;}
+.stock-mini{font-size:10px;font-weight:600;}
+.c-cos{color:var(--verde);}
+.c-sal{color:var(--rojo);}
+.stock-right{text-align:right;flex-shrink:0;}
+.disp-num{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;line-height:1;}
+.disp-ok{color:var(--bordo);}
+.disp-low{color:var(--am);}
+.disp-zero{color:var(--tx3);}
+.disp-lbl{font-size:9px;color:var(--tx3);text-align:right;margin-top:1px;}
+
+/* HISTORY */
+.hist-list{display:flex;flex-direction:column;gap:7px;padding:0 13px 90px;}
+.hist-item{background:var(--sf);border-radius:var(--rs);padding:10px 13px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;}
+.hist-icon{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.hist-icon.cos{background:var(--verde-l);}
+.hist-icon.sal{background:var(--rojo-l);}
+.hist-body{flex:1;min-width:0;}
+.hist-line1{font-size:12px;font-weight:700;color:var(--tx);}
+.hist-line2{font-size:10px;color:var(--tx3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hist-cant{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;flex-shrink:0;}
+.hist-cant.cos{color:var(--verde);}
+.hist-cant.sal{color:var(--rojo);}
+.hist-del{background:none;border:none;font-size:14px;color:var(--tx3);cursor:pointer;padding:4px;margin-left:2px;line-height:1;opacity:.6;}
+.hist-del:active{opacity:1;color:var(--rojo);}
+
+/* EMPTY */
+.empty{text-align:center;padding:36px 20px;color:var(--tx3);}
+.empty-icon{font-size:34px;margin-bottom:9px;}
+.empty-txt{font-size:12px;line-height:1.6;}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:flex-end;justify-content:center;}
+.modal-bg.open{display:flex;}
+.modal{background:var(--sf);border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 24px);width:100%;max-width:430px;}
+.modal-tit{font-size:16px;font-weight:700;margin-bottom:16px;}
+.modal-tit.cos{color:var(--verde);}
+.modal-tit.sal{color:var(--rojo);}
+.field{margin-bottom:11px;}
+.field label{font-size:10.5px;font-weight:700;color:var(--tx2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em;}
+.field select,.field input{width:100%;padding:11px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:14px;font-family:'Montserrat',sans-serif;color:var(--tx);background:var(--sf);outline:none;-webkit-appearance:none;appearance:none;}
+.field select:focus,.field input:focus{border-color:var(--bordo);}
+.select-wrap{position:relative;}
+.select-wrap::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:12px;color:var(--tx3);}
+.modal-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px;}
+.btn-cancel{background:none;border:1.5px solid var(--br2);border-radius:var(--rs);padding:13px;font-family:'Montserrat',sans-serif;font-size:13px;font-weight:600;color:var(--tx2);cursor:pointer;}
+.btn-save{border:none;border-radius:var(--rs);padding:13px;font-family:'Montserrat',sans-serif;font-size:13px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .15s;}
+.btn-save.cos{background:var(--verde);}
+.btn-save.sal{background:var(--rojo);}
+.btn-save:disabled{opacity:.45;cursor:not-allowed;}
+
+/* CONFIRM DELETE */
+.modal-sm{background:var(--sf);border-radius:var(--r);padding:20px 18px;width:calc(100% - 26px);max-width:340px;margin:auto;}
+.modal-sm-tit{font-size:14px;font-weight:700;color:var(--tx);margin-bottom:6px;}
+.modal-sm-sub{font-size:12px;color:var(--tx3);line-height:1.5;margin-bottom:16px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(80px);background:#1a0f14;color:#fff;padding:10px 20px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;transition:transform .28s ease;pointer-events:none;white-space:nowrap;}
+.toast.show{transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="hdr">
+  <div class="hdr-row">
+    <div>
+      <h1>Stock de Cosecha</h1>
+      <div class="hdr-sub">Inventario en tiempo real · Blossom Concept</div>
+    </div>
+    <div class="sync-wrap">
+      <div id="sync-dot" class="sync-dot off"></div>
+      <span id="sync-lbl">—</span>
+    </div>
+  </div>
+</div>
+
+<div class="actions">
+  <button class="btn-action btn-cos" onclick="openModal('cosecha')">🌿 Registrar Cosecha</button>
+  <button class="btn-action btn-sal" onclick="openModal('salida')">📦 Registrar Salida</button>
+</div>
+
+<div class="section-tit">Disponible ahora</div>
+<div class="stock-grid" id="stock-grid">
+  <div class="empty"><div class="empty-icon">🌸</div><div class="empty-txt">Cargando...</div></div>
+</div>
+
+<div class="section-tit" style="margin-top:8px">Movimientos recientes</div>
+<div class="hist-list" id="hist-list"></div>
+
+</div>
+
+<!-- MODAL REGISTRO -->
+<div class="modal-bg" id="modal-bg" onclick="event.target===this&&closeModal()">
+  <div class="modal">
+    <div class="modal-tit" id="modal-tit">Registrar Cosecha</div>
+    <div class="field">
+      <label>Flor</label>
+      <div class="select-wrap">
+        <select id="m-flor">
+          <option value="">Seleccioná una flor...</option>
+          <option>Lisianthus</option>
+          <option>Escabiosa</option>
+          <option>Estatice</option>
+          <option>Antirrhinum</option>
+          <option>Aleli</option>
+          <option>Zinnia</option>
+          <option>Cosmos</option>
+          <option>Girasol</option>
+          <option>Delphinium</option>
+          <option>Ranúnculo</option>
+          <option>Pensamientos</option>
+          <option value="_otro">Otra (escribir abajo)</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" id="otro-field" style="display:none">
+      <label>Nombre de la flor</label>
+      <input type="text" id="m-flor-custom" placeholder="Escribe el nombre...">
+    </div>
+    <div class="field">
+      <label>Cantidad (varas / unidades)</label>
+      <input type="number" id="m-cant" min="1" inputmode="numeric" placeholder="Ej: 50">
+    </div>
+    <div class="field" id="cliente-field" style="display:none">
+      <label>Cliente / Destino</label>
+      <input type="text" id="m-cliente" placeholder="Ej: Florería Las Flores, venta directa...">
+    </div>
+    <div class="field">
+      <label>Nota (opcional)</label>
+      <input type="text" id="m-nota" placeholder="Ej: Campo 3, calidad A, corte tarde...">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save cos" id="btn-save" onclick="saveMovimiento()">Guardar Cosecha</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CONFIRMAR ELIMINAR -->
+<div class="modal-bg" id="del-bg" onclick="event.target===this&&closeDelModal()">
+  <div class="modal-sm">
+    <div class="modal-sm-tit">Eliminar movimiento</div>
+    <div class="modal-sm-sub" id="del-desc">¿Estás segura de que querés eliminar este registro?</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeDelModal()">Cancelar</button>
+      <button class="btn-save sal" id="btn-del-confirm" onclick="confirmDelete()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const FB_URL='https://blossom-concept-default-rtdb.firebaseio.com/stock';
+const FB_API_KEY='AIzaSyDL7HnbFtMBCs0uBnkyDw9BEcxc2aRBMMY';
+const FB_EMAIL='contactoblossomconcept@gmail.com';
+let _fbTok=null,_fbTokExp=0;
+
+async function fbToken(){
+  if(_fbTok&&Date.now()<_fbTokExp-60000)return _fbTok;
+  const rt=localStorage.getItem('fb_rtoken');
+  if(rt){
+    try{
+      const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_API_KEY}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(rt)}`});
+      const d=await r.json();
+      if(d.id_token){_fbTok=d.id_token;_fbTokExp=Date.now()+d.expires_in*1000;localStorage.setItem('fb_rtoken',d.refresh_token);return _fbTok;}
+    }catch(e){}
+  }
+  return fbLogin();
+}
+
+function fbLogin(){
+  return new Promise(res=>{
+    let m=document.getElementById('fb-auth-modal');
+    if(!m){
+      m=document.createElement('div');m.id='fb-auth-modal';
+      m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center';
+      m.innerHTML=`<div style="background:#fff;border-radius:16px;padding:24px 22px;width:290px;max-width:92vw;box-shadow:0 8px 32px rgba(0,0,0,.18)">
+        <div style="font-family:\'Playfair Display\',serif;font-size:18px;font-weight:700;color:#8b1a4a;margin-bottom:3px">Blossom · Stock</div>
+        <div style="font-size:11px;color:#b09aa8;margin-bottom:16px">Inventario de cosecha</div>
+        <input id="fb-pwd" type="password" placeholder="Contraseña" autocomplete="current-password" style="width:100%;padding:11px 12px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;box-sizing:border-box;margin-bottom:12px;font-family:inherit;outline:none">
+        <button id="fb-btn" style="width:100%;padding:12px;background:#8b1a4a;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Ingresar</button>
+        <div id="fb-err" style="font-size:11px;color:#e53e3e;margin-top:8px;text-align:center;min-height:16px"></div>
+      </div>`;
+      document.body.appendChild(m);
+    }
+    m.style.display='flex';
+    const pwd=document.getElementById('fb-pwd'),btn=document.getElementById('fb-btn'),err=document.getElementById('fb-err');
+    pwd.value='';setTimeout(()=>pwd.focus(),150);
+    async function doLogin(){
+      if(!pwd.value){err.textContent='Ingresá la contraseña';return;}
+      btn.disabled=true;btn.textContent='Ingresando…';err.textContent='';
+      try{
+        const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:FB_EMAIL,password:pwd.value,returnSecureToken:true})});
+        const d=await r.json();
+        if(d.idToken){_fbTok=d.idToken;_fbTokExp=Date.now()+parseInt(d.expiresIn)*1000;localStorage.setItem('fb_rtoken',d.refreshToken);m.style.display='none';res(_fbTok);}
+        else{err.textContent='Contraseña incorrecta';btn.disabled=false;btn.textContent='Ingresar';}
+      }catch(e){err.textContent='Sin conexión';btn.disabled=false;btn.textContent='Ingresar';}
+    }
+    btn.onclick=doLogin;pwd.onkeydown=e=>{if(e.key==='Enter')doLogin();};
+  });
+}
+
+async function fbGet(){
+  const tok=await fbToken();
+  const r=await fetch(`${FB_URL}/mov.json?auth=${tok}`);
+  if(!r.ok)throw new Error('fetch '+r.status);
+  return await r.json();
+}
+
+async function fbPost(data){
+  const tok=await fbToken();
+  const r=await fetch(`${FB_URL}/mov.json?auth=${tok}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  if(!r.ok)throw new Error('post '+r.status);
+  return await r.json();
+}
+
+async function fbDelete(id){
+  const tok=await fbToken();
+  const r=await fetch(`${FB_URL}/mov/${id}.json?auth=${tok}`,{method:'DELETE'});
+  if(!r.ok)throw new Error('delete '+r.status);
+}
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+let movimientos=[];
+let pendingDeleteId=null;
+
+function computeStock(movs){
+  const s={};
+  movs.forEach(m=>{
+    if(!s[m.flor])s[m.flor]={cos:0,sal:0};
+    if(m.tipo==='cosecha')s[m.flor].cos+=m.cant;
+    else s[m.flor].sal+=m.cant;
+  });
+  return s;
+}
+
+function renderStock(stock){
+  const grid=document.getElementById('stock-grid');
+  const flores=Object.keys(stock);
+  if(!flores.length){
+    grid.innerHTML='<div class="empty"><div class="empty-icon">🌸</div><div class="empty-txt">Sin movimientos aún.<br>Registrá la primera cosecha.</div></div>';
+    return;
+  }
+  flores.sort((a,b)=>{
+    const da=stock[a].cos-stock[a].sal;
+    const db=stock[b].cos-stock[b].sal;
+    return db-da;
+  });
+  grid.innerHTML=flores.map(f=>{
+    const s=stock[f];
+    const disp=Math.max(0,s.cos-s.sal);
+    const cls=disp===0?'disp-zero':disp<=10?'disp-low':'disp-ok';
+    return `<div class="stock-card">
+      <div class="stock-flor">
+        <div class="stock-nom">${f}</div>
+        <div class="stock-row">
+          <span class="stock-mini c-cos">↑ ${s.cos} cosechadas</span>
+          <span class="stock-mini c-sal">↓ ${s.sal} salidas</span>
+        </div>
+      </div>
+      <div class="stock-right">
+        <div class="disp-num ${cls}">${disp}</div>
+        <div class="disp-lbl">disponibles</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function fmtTs(ts){
+  const d=new Date(ts);
+  const hoy=new Date();
+  const ayer=new Date(hoy);ayer.setDate(ayer.getDate()-1);
+  const p=n=>String(n).padStart(2,'0');
+  if(d.toDateString()===hoy.toDateString())return `Hoy ${p(d.getHours())}:${p(d.getMinutes())}`;
+  if(d.toDateString()===ayer.toDateString())return `Ayer ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function renderHist(movs){
+  const list=document.getElementById('hist-list');
+  const sorted=[...movs].sort((a,b)=>b.ts-a.ts).slice(0,50);
+  if(!sorted.length){list.innerHTML='';return;}
+  list.innerHTML=sorted.map(m=>{
+    const esCos=m.tipo==='cosecha';
+    const detalle=[m.cliente,m.nota].filter(Boolean).join(' · ');
+    const linea2=detalle?`${detalle} · ${fmtTs(m.ts)}`:fmtTs(m.ts);
+    return `<div class="hist-item" data-id="${m._id}">
+      <div class="hist-icon ${esCos?'cos':'sal'}">${esCos?'🌿':'📦'}</div>
+      <div class="hist-body">
+        <div class="hist-line1">${m.flor}</div>
+        <div class="hist-line2">${linea2}</div>
+      </div>
+      <div class="hist-cant ${esCos?'cos':'sal'}">${esCos?'+':'-'}${m.cant}</div>
+      <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'${m.tipo}')" title="Eliminar">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function setSyncState(state){
+  const dot=document.getElementById('sync-dot');
+  const lbl=document.getElementById('sync-lbl');
+  dot.className='sync-dot';
+  if(state==='ok'){dot.style.background='#4ade80';lbl.textContent='En línea';}
+  else if(state==='loading'){dot.className='sync-dot spin';dot.style.background='#fbbf24';lbl.textContent='Actualizando...';}
+  else{dot.className='sync-dot off';lbl.textContent='Sin conexión';}
+}
+
+async function loadData(quiet=false){
+  if(!quiet)setSyncState('loading');
+  try{
+    const data=await fbGet();
+    movimientos=data
+      ?Object.entries(data).map(([id,v])=>({_id:id,...v}))
+      :[];
+    renderStock(computeStock(movimientos));
+    renderHist(movimientos);
+    setSyncState('ok');
+  }catch(e){
+    setSyncState('off');
+  }
+}
+
+// ── MODAL REGISTRO ─────────────────────────────────────────────────────────
+let modalTipo='cosecha';
+
+document.getElementById('m-flor').addEventListener('change',function(){
+  document.getElementById('otro-field').style.display=this.value==='_otro'?'block':'none';
+});
+
+function openModal(tipo){
+  modalTipo=tipo;
+  const esCos=tipo==='cosecha';
+  document.getElementById('modal-tit').textContent=esCos?'🌿 Registrar Cosecha':'📦 Registrar Salida';
+  document.getElementById('modal-tit').className='modal-tit '+(esCos?'cos':'sal');
+  const btn=document.getElementById('btn-save');
+  btn.className='btn-save '+(esCos?'cos':'sal');
+  btn.textContent=esCos?'Guardar Cosecha':'Guardar Salida';
+  document.getElementById('cliente-field').style.display=esCos?'none':'block';
+  document.getElementById('otro-field').style.display='none';
+  document.getElementById('m-flor').value='';
+  document.getElementById('m-flor-custom').value='';
+  document.getElementById('m-cant').value='';
+  document.getElementById('m-cliente').value='';
+  document.getElementById('m-nota').value='';
+  document.getElementById('modal-bg').classList.add('open');
+  setTimeout(()=>document.getElementById('m-flor').focus(),120);
+}
+
+function closeModal(){
+  document.getElementById('modal-bg').classList.remove('open');
+}
+
+async function saveMovimiento(){
+  const florSel=document.getElementById('m-flor').value;
+  const florCustom=document.getElementById('m-flor-custom').value.trim();
+  const flor=florSel==='_otro'?florCustom:florSel;
+  const cant=parseInt(document.getElementById('m-cant').value)||0;
+  const cliente=document.getElementById('m-cliente').value.trim();
+  const nota=document.getElementById('m-nota').value.trim();
+  if(!flor){showToast('Seleccioná o escribí el nombre de la flor');return;}
+  if(cant<=0){showToast('Ingresá una cantidad mayor a 0');return;}
+  const btn=document.getElementById('btn-save');
+  btn.disabled=true;btn.textContent='Guardando...';
+  try{
+    const mov={tipo:modalTipo,flor,cant,ts:Date.now()};
+    if(cliente)mov.cliente=cliente;
+    if(nota)mov.nota=nota;
+    await fbPost(mov);
+    closeModal();
+    showToast(modalTipo==='cosecha'?'Cosecha registrada ✓':'Salida registrada ✓');
+    await loadData(true);
+  }catch(e){
+    showToast('Error al guardar. Reintentá.');
+    btn.disabled=false;
+    btn.textContent=modalTipo==='cosecha'?'Guardar Cosecha':'Guardar Salida';
+  }
+}
+
+// ── ELIMINAR ───────────────────────────────────────────────────────────────
+function askDelete(id,flor,cant,tipo){
+  pendingDeleteId=id;
+  document.getElementById('del-desc').textContent=
+    `Eliminar: ${tipo==='cosecha'?'+':'−'}${cant} ${flor}. Esta acción no se puede deshacer.`;
+  document.getElementById('del-bg').classList.add('open');
+}
+
+function closeDelModal(){
+  pendingDeleteId=null;
+  document.getElementById('del-bg').classList.remove('open');
+}
+
+async function confirmDelete(){
+  if(!pendingDeleteId)return;
+  const id=pendingDeleteId;
+  const btn=document.getElementById('btn-del-confirm');
+  btn.disabled=true;btn.textContent='Eliminando...';
+  try{
+    await fbDelete(id);
+    closeDelModal();
+    showToast('Movimiento eliminado');
+    await loadData(true);
+  }catch(e){
+    showToast('Error al eliminar. Reintentá.');
+    btn.disabled=false;btn.textContent='Eliminar';
+  }
+}
+
+// ── TOAST ──────────────────────────────────────────────────────────────────
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+loadData();
+setInterval(()=>loadData(true),20000);
+</script>
+</body>
+</html>
