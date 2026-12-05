@@ -86,7 +86,7 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 /* MODAL */
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:flex-end;justify-content:center;}
 .modal-bg.open{display:flex;}
-.modal{background:var(--sf);border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 24px);width:100%;max-width:430px;}
+.modal{background:var(--sf);border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 24px);width:100%;max-width:430px;max-height:90vh;overflow-y:auto;}
 .modal-tit{font-size:16px;font-weight:700;margin-bottom:16px;}
 .modal-tit.cos{color:var(--verde);}
 .modal-tit.sal{color:var(--rojo);}
@@ -159,14 +159,10 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
           <option>Lisianthus</option>
           <option>Escabiosa</option>
           <option>Estatice</option>
-          <option>Antirrhinum</option>
-          <option>Aleli</option>
-          <option>Zinnia</option>
+          <option>Perritos</option>
           <option>Cosmos</option>
-          <option>Girasol</option>
           <option>Delphinium</option>
           <option>Ranúnculo</option>
-          <option>Pensamientos</option>
           <option value="_otro">Otra (escribir abajo)</option>
         </select>
       </div>
@@ -176,8 +172,8 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
       <input type="text" id="m-flor-custom" placeholder="Escribe el nombre...">
     </div>
     <div class="field">
-      <label>Cantidad (varas / unidades)</label>
-      <input type="number" id="m-cant" min="1" inputmode="numeric" placeholder="Ej: 50">
+      <label>Cantidad (paquetes)</label>
+      <input type="number" id="m-cant" min="1" inputmode="numeric" placeholder="Ej: 5">
     </div>
     <div class="field" id="cliente-field" style="display:none">
       <label>Cliente / Destino</label>
@@ -313,13 +309,13 @@ function renderStock(stock){
       <div class="stock-flor">
         <div class="stock-nom">${f}</div>
         <div class="stock-row">
-          <span class="stock-mini c-cos">↑ ${s.cos} cosechadas</span>
-          <span class="stock-mini c-sal">↓ ${s.sal} salidas</span>
+          <span class="stock-mini c-cos">↑ ${s.cos} paq. cosechados</span>
+          <span class="stock-mini c-sal">↓ ${s.sal} paq. salida</span>
         </div>
       </div>
       <div class="stock-right">
         <div class="disp-num ${cls}">${disp}</div>
-        <div class="disp-lbl">disponibles</div>
+        <div class="disp-lbl">paq. disponibles</div>
       </div>
     </div>`;
   }).join('');
