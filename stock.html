@@ -29,6 +29,8 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .hdr h1{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;}
 .hdr-sub{font-size:10px;opacity:.7;margin-top:2px;}
 .hdr-row{display:flex;align-items:center;justify-content:space-between;}
+.hdr-left{display:flex;align-items:center;gap:11px;}
+.hdr-logo{width:38px;height:38px;object-fit:contain;flex-shrink:0;}
 .sync-wrap{display:flex;align-items:center;gap:5px;font-size:9px;opacity:.8;}
 .sync-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;transition:background .4s;}
 .sync-dot.off{background:#f87171;}
@@ -114,9 +116,12 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 
 <div class="hdr">
   <div class="hdr-row">
-    <div>
-      <h1>Stock de Cosecha</h1>
-      <div class="hdr-sub">Inventario en tiempo real · Blossom Concept</div>
+    <div class="hdr-left">
+      <img src="img/logo-blanco.png" alt="Blossom" class="hdr-logo">
+      <div>
+        <h1>Stock de Cosecha</h1>
+        <div class="hdr-sub">Inventario en tiempo real · Blossom Concept</div>
+      </div>
     </div>
     <div class="sync-wrap">
       <div id="sync-dot" class="sync-dot off"></div>
