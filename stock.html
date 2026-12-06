@@ -445,6 +445,7 @@ function openModal(tipo){
   const btn=document.getElementById('btn-save');
   btn.className='btn-save '+(esCos?'cos':'sal');
   btn.textContent=esCos?'Guardar Cosecha':'Guardar Salida';
+  btn.disabled=false;
   document.getElementById('cliente-field').style.display=esCos?'none':'block';
   selectedColor=null;
   document.getElementById('otro-field').style.display='none';
@@ -486,6 +487,7 @@ async function saveMovimiento(){
     await loadData(true);
   }catch(e){
     showToast('Error al guardar. Reintentá.');
+  }finally{
     btn.disabled=false;
     btn.textContent=modalTipo==='cosecha'?'Guardar Cosecha':'Guardar Salida';
   }
@@ -516,6 +518,7 @@ async function confirmDelete(){
     await loadData(true);
   }catch(e){
     showToast('Error al eliminar. Reintentá.');
+  }finally{
     btn.disabled=false;btn.textContent='Eliminar';
   }
 }
