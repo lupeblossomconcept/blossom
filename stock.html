@@ -66,16 +66,22 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 /* HISTORY */
 .hist-list{display:flex;flex-direction:column;gap:7px;padding:0 13px 90px;}
 .hist-item{background:var(--sf);border-radius:var(--rs);padding:10px 13px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;}
+.hist-item.sal-item{border-left:3px solid var(--rojo);padding-left:10px;}
 .hist-icon{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
 .hist-icon.cos{background:var(--verde-l);}
 .hist-icon.sal{background:var(--rojo-l);}
 .hist-body{flex:1;min-width:0;}
 .hist-line1{font-size:12px;font-weight:700;color:var(--tx);}
-.hist-line2{font-size:10px;color:var(--tx3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.hist-cant{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;flex-shrink:0;}
+.hist-line2{font-size:10px;color:var(--tx2);margin-top:2px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hist-fecha{display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;cursor:pointer;border:none;font-family:'Montserrat',sans-serif;}
+.hist-fecha.con-fecha{background:var(--rose);color:var(--bordo);}
+.hist-fecha.sin-fecha{background:var(--gris);color:var(--tx3);border:1px dashed var(--br2);}
+.hist-fecha:active{opacity:.7;}
+.hist-right{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;}
+.hist-cant{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;}
 .hist-cant.cos{color:var(--verde);}
 .hist-cant.sal{color:var(--rojo);}
-.hist-del{background:none;border:none;font-size:14px;color:var(--tx3);cursor:pointer;padding:4px;margin-left:2px;line-height:1;opacity:.6;}
+.hist-del{background:none;border:none;font-size:13px;color:var(--tx3);cursor:pointer;padding:2px;line-height:1;opacity:.5;}
 .hist-del:active{opacity:1;color:var(--rojo);}
 
 /* EMPTY */
@@ -189,6 +195,10 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
         <label>Cliente / Destino</label>
         <input type="text" id="m-cliente" placeholder="Ej: Florería Las Flores, venta directa...">
       </div>
+      <div class="field" id="fecha-field" style="display:none">
+        <label>Fecha de entrega (opcional)</label>
+        <input type="date" id="m-fecha">
+      </div>
       <div class="field">
         <label>Nota (opcional)</label>
         <input type="text" id="m-nota" placeholder="Ej: Campo 3, calidad A, corte tarde...">
@@ -211,6 +221,19 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
     <div class="modal-btns">
       <button class="btn-cancel" onclick="closeDelModal()">Cancelar</button>
       <button class="btn-save sal" id="btn-del-confirm" onclick="confirmDelete()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR FECHA ENTREGA -->
+<div class="modal-bg" id="fecha-bg" onclick="event.target===this&&closeFechaModal()">
+  <div class="modal-sm" onclick="event.stopPropagation()">
+    <div class="modal-sm-tit">📅 Fecha de entrega</div>
+    <div class="modal-sm-sub" id="fecha-desc"></div>
+    <input type="date" id="fecha-edit-input" style="width:100%;padding:11px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:14px;font-family:'Montserrat',sans-serif;color:var(--tx);margin-bottom:4px;outline:none;">
+    <div class="modal-btns" style="margin-top:12px">
+      <button class="btn-cancel" onclick="closeFechaModal()">Cancelar</button>
+      <button class="btn-save sal" id="btn-fecha-save" onclick="saveFecha()">Guardar</button>
     </div>
   </div>
 </div>
@@ -288,6 +311,12 @@ async function fbDelete(id){
   if(!r.ok)throw new Error('delete '+r.status);
 }
 
+async function fbPatch(id,data){
+  const tok=await fbToken();
+  const r=await fetch(`${FB_URL}/mov/${id}.json?auth=${tok}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  if(!r.ok)throw new Error('patch '+r.status);
+}
+
 // ── STATE ──────────────────────────────────────────────────────────────────
 let movimientos=[];
 let pendingDeleteId=null;
@@ -344,23 +373,59 @@ function fmtTs(ts){
   return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+function fmtFechaEntrega(f){
+  if(!f)return null;
+  const [y,mo,d]=f.split('-').map(Number);
+  const dt=new Date(y,mo-1,d);
+  const hoy=new Date();hoy.setHours(0,0,0,0);
+  const diff=Math.round((dt-hoy)/(1000*60*60*24));
+  const dias=['dom','lun','mar','mié','jue','vie','sáb'];
+  const meses=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const base=`${dias[dt.getDay()]} ${d} ${meses[mo-1]}`;
+  if(diff===0)return `Hoy · ${base}`;
+  if(diff===1)return `Mañana · ${base}`;
+  if(diff===-1)return `Ayer · ${base}`;
+  if(diff<0)return `Vencido · ${base}`;
+  return base;
+}
+
 function renderHist(movs){
   const list=document.getElementById('hist-list');
   const sorted=[...movs].sort((a,b)=>b.ts-a.ts).slice(0,50);
   if(!sorted.length){list.innerHTML='';return;}
   list.innerHTML=sorted.map(m=>{
     const esCos=m.tipo==='cosecha';
-    const detalle=[m.cliente,m.nota].filter(Boolean).join(' · ');
-    const linea2=detalle?`${detalle} · ${fmtTs(m.ts)}`:fmtTs(m.ts);
-    return `<div class="hist-item" data-id="${m._id}">
-      <div class="hist-icon ${esCos?'cos':'sal'}">${esCos?'🌿':'📦'}</div>
-      <div class="hist-body">
-        <div class="hist-line1">${m.flor}</div>
-        <div class="hist-line2">${linea2}</div>
-      </div>
-      <div class="hist-cant ${esCos?'cos':'sal'}">${esCos?'+':'-'}${m.cant}</div>
-      <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'${m.tipo}')" title="Eliminar">✕</button>
-    </div>`;
+    if(esCos){
+      const linea2=[m.nota,fmtTs(m.ts)].filter(Boolean).join(' · ');
+      return `<div class="hist-item">
+        <div class="hist-icon cos">🌿</div>
+        <div class="hist-body">
+          <div class="hist-line1">${m.flor}</div>
+          <div class="hist-line2">${linea2}</div>
+        </div>
+        <div class="hist-right">
+          <div class="hist-cant cos">+${m.cant}</div>
+          <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'cosecha')">✕</button>
+        </div>
+      </div>`;
+    }else{
+      const fechaLabel=fmtFechaEntrega(m.fechaEntrega);
+      const fechaBtn=fechaLabel
+        ?`<button class="hist-fecha con-fecha" onclick="openFechaModal('${m._id}','${m.flor}','${m.fechaEntrega||''}')">📅 ${fechaLabel}</button>`
+        :`<button class="hist-fecha sin-fecha" onclick="openFechaModal('${m._id}','${m.flor}','')">+ Fecha entrega</button>`;
+      return `<div class="hist-item sal-item">
+        <div class="hist-icon sal">📦</div>
+        <div class="hist-body">
+          <div class="hist-line1">${m.flor}</div>
+          ${m.cliente?`<div class="hist-line2">${m.cliente}</div>`:''}
+          ${fechaBtn}
+        </div>
+        <div class="hist-right">
+          <div class="hist-cant sal">-${m.cant}</div>
+          <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'salida')">✕</button>
+        </div>
+      </div>`;
+    }
   }).join('');
 }
 
@@ -447,6 +512,8 @@ function openModal(tipo){
   btn.textContent=esCos?'Guardar Cosecha':'Guardar Salida';
   btn.disabled=false;
   document.getElementById('cliente-field').style.display=esCos?'none':'block';
+  document.getElementById('fecha-field').style.display=esCos?'none':'block';
+  document.getElementById('m-fecha').value='';
   selectedColor=null;
   document.getElementById('otro-field').style.display='none';
   document.getElementById('color-field').style.display='none';
@@ -472,6 +539,7 @@ async function saveMovimiento(){
   const flor=selectedColor?`${florBase} · ${selectedColor}`:florBase;
   const cant=parseInt(document.getElementById('m-cant').value)||0;
   const cliente=document.getElementById('m-cliente').value.trim();
+  const fechaEntrega=document.getElementById('m-fecha').value||null;
   const nota=document.getElementById('m-nota').value.trim();
   if(!flor){showToast('Seleccioná o escribí el nombre de la flor');return;}
   if(cant<=0){showToast('Ingresá una cantidad mayor a 0');return;}
@@ -480,6 +548,7 @@ async function saveMovimiento(){
   try{
     const mov={tipo:modalTipo,flor,cant,ts:Date.now()};
     if(cliente)mov.cliente=cliente;
+    if(fechaEntrega)mov.fechaEntrega=fechaEntrega;
     if(nota)mov.nota=nota;
     await fbPost(mov);
     closeModal();
@@ -520,6 +589,41 @@ async function confirmDelete(){
     showToast('Error al eliminar. Reintentá.');
   }finally{
     btn.disabled=false;btn.textContent='Eliminar';
+  }
+}
+
+// ── EDITAR FECHA ENTREGA ───────────────────────────────────────────────────
+let pendingFechaId=null;
+
+function openFechaModal(id,flor,fechaActual){
+  pendingFechaId=id;
+  document.getElementById('fecha-desc').textContent=flor;
+  document.getElementById('fecha-edit-input').value=fechaActual||'';
+  document.getElementById('btn-fecha-save').disabled=false;
+  document.getElementById('btn-fecha-save').textContent='Guardar';
+  document.getElementById('fecha-bg').classList.add('open');
+  setTimeout(()=>document.getElementById('fecha-edit-input').focus(),120);
+}
+
+function closeFechaModal(){
+  pendingFechaId=null;
+  document.getElementById('fecha-bg').classList.remove('open');
+}
+
+async function saveFecha(){
+  if(!pendingFechaId)return;
+  const val=document.getElementById('fecha-edit-input').value||null;
+  const btn=document.getElementById('btn-fecha-save');
+  btn.disabled=true;btn.textContent='Guardando...';
+  try{
+    await fbPatch(pendingFechaId,{fechaEntrega:val});
+    closeFechaModal();
+    showToast('Fecha guardada ✓');
+    await loadData(true);
+  }catch(e){
+    showToast('Error al guardar. Reintentá.');
+  }finally{
+    btn.disabled=false;btn.textContent='Guardar';
   }
 }
 
