@@ -63,6 +63,17 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .disp-zero{color:var(--tx3);}
 .disp-lbl{font-size:9px;color:var(--tx3);text-align:right;margin-top:1px;}
 
+/* ENTREGAS */
+.entrega-list{display:flex;flex-direction:column;gap:8px;padding:0 13px;}
+.entrega-card{background:var(--sf);border-radius:var(--r);padding:13px 14px;box-shadow:var(--shadow);border-left:3px solid var(--rojo);}
+.entrega-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.entrega-flor{font-size:13px;font-weight:700;color:var(--tx);flex:1;}
+.entrega-cant{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--rojo);flex-shrink:0;}
+.entrega-cliente{font-size:12px;font-weight:600;color:var(--tx2);margin-top:3px;}
+.entrega-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px;}
+.entrega-del{background:none;border:none;font-size:12px;color:var(--tx3);cursor:pointer;padding:2px;opacity:.5;}
+.entrega-del:active{opacity:1;color:var(--rojo);}
+
 /* HISTORY */
 .hist-list{display:flex;flex-direction:column;gap:7px;padding:0 13px 90px;}
 .hist-item{background:var(--sf);border-radius:var(--rs);padding:10px 13px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;}
@@ -154,7 +165,10 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   <div class="empty"><div class="empty-icon">🌸</div><div class="empty-txt">Cargando...</div></div>
 </div>
 
-<div class="section-tit" style="margin-top:8px">Movimientos recientes</div>
+<div class="section-tit" style="margin-top:6px">Entregas</div>
+<div class="entrega-list" id="entrega-list"></div>
+
+<div class="section-tit" style="margin-top:6px">Movimientos recientes</div>
 <div class="hist-list" id="hist-list"></div>
 
 </div>
@@ -389,43 +403,61 @@ function fmtFechaEntrega(f){
   return base;
 }
 
+function renderEntregas(movs){
+  const list=document.getElementById('entrega-list');
+  const salidas=movs.filter(m=>m.tipo==='salida');
+  if(!salidas.length){
+    list.innerHTML='<div class="empty" style="padding:20px"><div class="empty-txt">Sin entregas registradas aún.</div></div>';
+    return;
+  }
+  // ordenar: con fecha próxima primero, sin fecha al final
+  salidas.sort((a,b)=>{
+    if(a.fechaEntrega&&b.fechaEntrega)return a.fechaEntrega.localeCompare(b.fechaEntrega);
+    if(a.fechaEntrega)return -1;
+    if(b.fechaEntrega)return 1;
+    return b.ts-a.ts;
+  });
+  list.innerHTML=salidas.map(m=>{
+    const fechaLabel=fmtFechaEntrega(m.fechaEntrega);
+    const fechaBtn=fechaLabel
+      ?`<button class="hist-fecha con-fecha" onclick="openFechaModal('${m._id}','${m.flor}','${m.fechaEntrega}')">📅 ${fechaLabel}</button>`
+      :`<button class="hist-fecha sin-fecha" onclick="openFechaModal('${m._id}','${m.flor}','')">+ Fecha entrega</button>`;
+    return `<div class="entrega-card">
+      <div class="entrega-top">
+        <div>
+          <div class="entrega-flor">${m.flor}</div>
+          ${m.cliente?`<div class="entrega-cliente">👤 ${m.cliente}</div>`:'<div class="entrega-cliente" style="color:var(--tx3)">Sin cliente</div>'}
+        </div>
+        <div class="entrega-cant">${m.cant} paq.</div>
+      </div>
+      <div class="entrega-bottom">
+        ${fechaBtn}
+        <button class="entrega-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'salida')">✕ eliminar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
 function renderHist(movs){
   const list=document.getElementById('hist-list');
-  const sorted=[...movs].sort((a,b)=>b.ts-a.ts).slice(0,50);
+  const sorted=[...movs].sort((a,b)=>b.ts-a.ts).slice(0,40);
   if(!sorted.length){list.innerHTML='';return;}
   list.innerHTML=sorted.map(m=>{
     const esCos=m.tipo==='cosecha';
-    if(esCos){
-      const linea2=[m.nota,fmtTs(m.ts)].filter(Boolean).join(' · ');
-      return `<div class="hist-item">
-        <div class="hist-icon cos">🌿</div>
-        <div class="hist-body">
-          <div class="hist-line1">${m.flor}</div>
-          <div class="hist-line2">${linea2}</div>
-        </div>
-        <div class="hist-right">
-          <div class="hist-cant cos">+${m.cant}</div>
-          <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'cosecha')">✕</button>
-        </div>
-      </div>`;
-    }else{
-      const fechaLabel=fmtFechaEntrega(m.fechaEntrega);
-      const fechaBtn=fechaLabel
-        ?`<button class="hist-fecha con-fecha" onclick="openFechaModal('${m._id}','${m.flor}','${m.fechaEntrega||''}')">📅 ${fechaLabel}</button>`
-        :`<button class="hist-fecha sin-fecha" onclick="openFechaModal('${m._id}','${m.flor}','')">+ Fecha entrega</button>`;
-      return `<div class="hist-item sal-item">
-        <div class="hist-icon sal">📦</div>
-        <div class="hist-body">
-          <div class="hist-line1">${m.flor}</div>
-          ${m.cliente?`<div class="hist-line2">${m.cliente}</div>`:''}
-          ${fechaBtn}
-        </div>
-        <div class="hist-right">
-          <div class="hist-cant sal">-${m.cant}</div>
-          <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'salida')">✕</button>
-        </div>
-      </div>`;
-    }
+    const linea2=esCos
+      ?[m.nota,fmtTs(m.ts)].filter(Boolean).join(' · ')
+      :[m.cliente,fmtTs(m.ts)].filter(Boolean).join(' · ');
+    return `<div class="hist-item">
+      <div class="hist-icon ${esCos?'cos':'sal'}">${esCos?'🌿':'📦'}</div>
+      <div class="hist-body">
+        <div class="hist-line1">${m.flor}</div>
+        <div class="hist-line2">${linea2}</div>
+      </div>
+      <div class="hist-right">
+        <div class="hist-cant ${esCos?'cos':'sal'}">${esCos?'+':'-'}${m.cant}</div>
+        <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'${m.tipo}')">✕</button>
+      </div>
+    </div>`;
   }).join('');
 }
 
@@ -446,6 +478,7 @@ async function loadData(quiet=false){
       ?Object.entries(data).map(([id,v])=>({_id:id,...v}))
       :[];
     renderStock(computeStock(movimientos));
+    renderEntregas(movimientos);
     renderHist(movimientos);
     setSyncState('ok');
   }catch(e){
