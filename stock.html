@@ -64,14 +64,18 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .disp-lbl{font-size:9px;color:var(--tx3);text-align:right;margin-top:1px;}
 
 /* ENTREGAS */
-.entrega-list{display:flex;flex-direction:column;gap:8px;padding:0 13px;}
-.entrega-card{background:var(--sf);border-radius:var(--r);padding:13px 14px;box-shadow:var(--shadow);border-left:3px solid var(--rojo);}
-.entrega-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
-.entrega-flor{font-size:13px;font-weight:700;color:var(--tx);flex:1;}
-.entrega-cant{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--rojo);flex-shrink:0;}
-.entrega-cliente{font-size:12px;font-weight:600;color:var(--tx2);margin-top:3px;}
-.entrega-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px;}
-.entrega-del{background:none;border:none;font-size:12px;color:var(--tx3);cursor:pointer;padding:2px;opacity:.5;}
+.entrega-list{display:flex;flex-direction:column;gap:10px;padding:0 13px;}
+.entrega-grupo{background:var(--sf);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;}
+.entrega-grupo-hdr{display:flex;align-items:center;justify-content:space-between;padding:11px 14px 10px;border-bottom:1px solid var(--br);}
+.entrega-grupo-nom{font-size:13px;font-weight:700;color:var(--tx);}
+.entrega-grupo-cnt{font-size:10px;font-weight:600;color:var(--tx3);background:var(--gris);padding:2px 8px;border-radius:10px;}
+.entrega-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--br);}
+.entrega-item:last-child{border-bottom:none;}
+.entrega-item-left{flex:1;min-width:0;}
+.entrega-flor{font-size:12px;font-weight:700;color:var(--tx);}
+.entrega-cant{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;color:var(--rojo);flex-shrink:0;margin-right:4px;}
+.entrega-bottom{display:flex;align-items:center;gap:6px;margin-top:4px;}
+.entrega-del{background:none;border:none;font-size:12px;color:var(--tx3);cursor:pointer;padding:2px 4px;opacity:.5;flex-shrink:0;}
 .entrega-del:active{opacity:1;color:var(--rojo);}
 
 /* HISTORY */
@@ -411,30 +415,52 @@ function renderEntregas(movs){
     list.innerHTML='<div class="empty" style="padding:20px"><div class="empty-txt">Sin entregas registradas aún.</div></div>';
     return;
   }
-  // ordenar: con fecha próxima primero, sin fecha al final
-  salidas.sort((a,b)=>{
-    if(a.fechaEntrega&&b.fechaEntrega)return a.fechaEntrega.localeCompare(b.fechaEntrega);
-    if(a.fechaEntrega)return -1;
-    if(b.fechaEntrega)return 1;
-    return b.ts-a.ts;
+  // agrupar por cliente
+  const grupos={};
+  salidas.forEach(m=>{
+    const key=m.cliente||'_sin';
+    if(!grupos[key])grupos[key]=[];
+    grupos[key].push(m);
   });
-  list.innerHTML=salidas.map(m=>{
-    const fechaLabel=fmtFechaEntrega(m.fechaEntrega);
-    const fechaBtn=fechaLabel
-      ?`<button class="hist-fecha con-fecha" onclick="openFechaModal('${m._id}','${m.flor}','${m.fechaEntrega}')">📅 ${fechaLabel}</button>`
-      :`<button class="hist-fecha sin-fecha" onclick="openFechaModal('${m._id}','${m.flor}','')">+ Fecha entrega</button>`;
-    return `<div class="entrega-card">
-      <div class="entrega-top">
-        <div>
+  // ordenar grupos: los con fecha más próxima primero, sin cliente al final
+  const ordenGrupo=items=>{
+    const fechas=items.map(i=>i.fechaEntrega).filter(Boolean).sort();
+    return fechas.length?fechas[0]:'9999';
+  };
+  const clientes=Object.keys(grupos).sort((a,b)=>{
+    if(a==='_sin')return 1;if(b==='_sin')return -1;
+    return ordenGrupo(grupos[a]).localeCompare(ordenGrupo(grupos[b]));
+  });
+  list.innerHTML=clientes.map(cli=>{
+    const items=grupos[cli];
+    // ordenar items dentro del grupo por fecha
+    items.sort((a,b)=>{
+      if(a.fechaEntrega&&b.fechaEntrega)return a.fechaEntrega.localeCompare(b.fechaEntrega);
+      if(a.fechaEntrega)return -1;if(b.fechaEntrega)return 1;
+      return b.ts-a.ts;
+    });
+    const nomCliente=cli==='_sin'?'Sin cliente':cli;
+    const totalPaq=items.reduce((s,i)=>s+i.cant,0);
+    const itemsHtml=items.map(m=>{
+      const fechaLabel=fmtFechaEntrega(m.fechaEntrega);
+      const fechaBtn=fechaLabel
+        ?`<button class="hist-fecha con-fecha" onclick="openFechaModal('${m._id}','${m.flor}','${m.fechaEntrega}')">📅 ${fechaLabel}</button>`
+        :`<button class="hist-fecha sin-fecha" onclick="openFechaModal('${m._id}','${m.flor}','')">+ Fecha</button>`;
+      return `<div class="entrega-item">
+        <div class="entrega-item-left">
           <div class="entrega-flor">${m.flor}</div>
-          ${m.cliente?`<div class="entrega-cliente">👤 ${m.cliente}</div>`:'<div class="entrega-cliente" style="color:var(--tx3)">Sin cliente</div>'}
+          <div class="entrega-bottom">${fechaBtn}</div>
         </div>
-        <div class="entrega-cant">${m.cant} paq.</div>
+        <div class="entrega-cant">${m.cant}</div>
+        <button class="entrega-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'salida')">✕</button>
+      </div>`;
+    }).join('');
+    return `<div class="entrega-grupo">
+      <div class="entrega-grupo-hdr">
+        <div class="entrega-grupo-nom">👤 ${nomCliente}</div>
+        <div class="entrega-grupo-cnt">${totalPaq} paq.</div>
       </div>
-      <div class="entrega-bottom">
-        ${fechaBtn}
-        <button class="entrega-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'salida')">✕ eliminar</button>
-      </div>
+      ${itemsHtml}
     </div>`;
   }).join('');
 }
