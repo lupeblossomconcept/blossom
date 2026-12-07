@@ -77,6 +77,8 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .entrega-bottom{display:flex;align-items:center;gap:6px;margin-top:4px;}
 .entrega-del{background:none;border:none;font-size:12px;color:var(--tx3);cursor:pointer;padding:2px 4px;opacity:.5;flex-shrink:0;}
 .entrega-del:active{opacity:1;color:var(--rojo);}
+.btn-entregado{background:var(--verde-l);border:1.5px solid var(--verde-m);color:var(--verde);border-radius:20px;padding:5px 12px;font-size:11px;font-weight:700;font-family:'Montserrat',sans-serif;cursor:pointer;}
+.btn-entregado:active{opacity:.7;}
 
 /* HISTORY */
 .hist-list{display:flex;flex-direction:column;gap:7px;padding:0 13px 90px;}
@@ -410,7 +412,7 @@ function fmtFechaEntrega(f){
 
 function renderEntregas(movs){
   const list=document.getElementById('entrega-list');
-  const salidas=movs.filter(m=>m.tipo==='salida');
+  const salidas=movs.filter(m=>m.tipo==='salida'&&!m.entregada);
   if(!salidas.length){
     list.innerHTML='<div class="empty" style="padding:20px"><div class="empty-txt">Sin entregas registradas aún.</div></div>';
     return;
@@ -449,7 +451,10 @@ function renderEntregas(movs){
       return `<div class="entrega-item">
         <div class="entrega-item-left">
           <div class="entrega-flor">${m.flor}</div>
-          <div class="entrega-bottom">${fechaBtn}</div>
+          <div class="entrega-bottom">
+            ${fechaBtn}
+            <button class="btn-entregado" onclick="marcarEntregado('${m._id}')">✓ Entregado</button>
+          </div>
         </div>
         <div class="entrega-cant">${m.cant}</div>
         <button class="entrega-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'salida')">✕</button>
@@ -473,9 +478,9 @@ function renderHist(movs){
     const esCos=m.tipo==='cosecha';
     const linea2=esCos
       ?[m.nota,fmtTs(m.ts)].filter(Boolean).join(' · ')
-      :[m.cliente,fmtTs(m.ts)].filter(Boolean).join(' · ');
-    return `<div class="hist-item">
-      <div class="hist-icon ${esCos?'cos':'sal'}">${esCos?'🌿':'📦'}</div>
+      :[m.cliente,m.entregada?'✓ entregado':null,fmtTs(m.ts)].filter(Boolean).join(' · ');
+    return `<div class="hist-item" style="${m.entregada?'opacity:.5':''}">
+      <div class="hist-icon ${esCos?'cos':'sal'}">${esCos?'🌿':m.entregada?'✓':'📦'}</div>
       <div class="hist-body">
         <div class="hist-line1">${m.flor}</div>
         <div class="hist-line2">${linea2}</div>
@@ -654,6 +659,17 @@ async function confirmDelete(){
     showToast('Error al eliminar. Reintentá.');
   }finally{
     btn.disabled=false;btn.textContent='Eliminar';
+  }
+}
+
+// ── MARCAR ENTREGADO ───────────────────────────────────────────────────────
+async function marcarEntregado(id){
+  try{
+    await fbPatch(id,{entregada:true});
+    showToast('¡Entregado! ✓');
+    await loadData(true);
+  }catch(e){
+    showToast('Error. Reintentá.');
   }
 }
 
