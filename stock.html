@@ -137,6 +137,20 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .modal-sm-tit{font-size:14px;font-weight:700;color:var(--tx);margin-bottom:6px;}
 .modal-sm-sub{font-size:12px;color:var(--tx3);line-height:1.5;margin-bottom:16px;}
 
+/* TOTALES ENTREGADO */
+.totales-list{display:flex;flex-direction:column;gap:8px;padding:0 13px;}
+.total-card{background:var(--sf);border-radius:var(--r);padding:13px 15px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;}
+.total-info{flex:1;min-width:0;}
+.total-nom{font-size:14px;font-weight:700;color:var(--tx);}
+.total-sub{font-size:10px;color:var(--tx3);margin-top:2px;}
+.total-right{text-align:right;flex-shrink:0;}
+.total-num{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;color:var(--bordo);line-height:1;}
+.total-lbl{font-size:9px;color:var(--tx3);margin-top:1px;}
+.total-edit{background:none;border:1.5px solid var(--br2);border-radius:20px;padding:5px 11px;font-size:11px;color:var(--tx3);cursor:pointer;flex-shrink:0;font-family:'Montserrat',sans-serif;}
+.total-edit:active{color:var(--bordo);border-color:var(--bordo);}
+.btn-add-offset{display:block;width:calc(100% - 26px);margin:8px 13px 0;background:none;border:1.5px dashed var(--br2);border-radius:var(--rs);padding:11px;font-size:12px;font-weight:600;color:var(--tx3);cursor:pointer;font-family:'Montserrat',sans-serif;text-align:center;}
+.btn-add-offset:active{border-color:var(--bordo);color:var(--bordo);}
+
 /* TOAST */
 .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(80px);background:#1a0f14;color:#fff;padding:10px 20px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;transition:transform .28s ease;pointer-events:none;white-space:nowrap;}
 .toast.show{transform:translateX(-50%) translateY(0);}
@@ -173,6 +187,10 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 
 <div class="section-tit" style="margin-top:6px">Entregas</div>
 <div class="entrega-list" id="entrega-list"></div>
+
+<div class="section-tit" style="margin-top:6px">Total entregado por especie</div>
+<div class="totales-list" id="totales-list"></div>
+<button class="btn-add-offset" onclick="openOffsetModal(null)">+ Agregar especie al registro</button>
 
 <div class="section-tit" style="margin-top:6px">Movimientos recientes</div>
 <div class="hist-list" id="hist-list"></div>
@@ -259,6 +277,20 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   </div>
 </div>
 
+<!-- MODAL ACUMULADO PREVIO -->
+<div class="modal-bg" id="offset-bg" onclick="event.target===this&&closeOffsetModal()">
+  <div class="modal-sm" onclick="event.stopPropagation()">
+    <div class="modal-sm-tit">📦 Paquetes previos a la app</div>
+    <div class="modal-sm-sub">Ingresá la cantidad de paquetes entregados antes de usar esta app para mantener el acumulado correcto.</div>
+    <div id="offset-flor-wrap" style="margin-bottom:10px"></div>
+    <input type="number" id="offset-cant" min="0" inputmode="numeric" placeholder="0" style="width:100%;padding:11px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:14px;font-family:'Montserrat',sans-serif;color:var(--tx);outline:none;-webkit-appearance:none;margin-bottom:4px;">
+    <div class="modal-btns" style="margin-top:12px">
+      <button class="btn-cancel" onclick="closeOffsetModal()">Cancelar</button>
+      <button class="btn-save sal" id="btn-offset-save" onclick="saveOffset()">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -338,18 +370,64 @@ async function fbPatch(id,data){
   if(!r.ok)throw new Error('patch '+r.status);
 }
 
+async function fbGetOffsets(){
+  const tok=await fbToken();
+  const r=await fetch(`${FB_URL}/offsets.json?auth=${tok}`);
+  if(!r.ok)throw new Error('fetch offsets '+r.status);
+  return await r.json();
+}
+
+async function fbSetOffset(key,data){
+  const tok=await fbToken();
+  const r=await fetch(`${FB_URL}/offsets/${encodeURIComponent(key)}.json?auth=${tok}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  if(!r.ok)throw new Error('put offset '+r.status);
+}
+
+async function fbDeleteOffset(key){
+  const tok=await fbToken();
+  const r=await fetch(`${FB_URL}/offsets/${encodeURIComponent(key)}.json?auth=${tok}`,{method:'DELETE'});
+  if(!r.ok)throw new Error('delete offset '+r.status);
+}
+
 // ── STATE ──────────────────────────────────────────────────────────────────
 let movimientos=[];
+let offsets={};
 let pendingDeleteId=null;
 
+function florToKey(flor){
+  return flor.replace(/[.#$\[\]\/\s]/g,'_');
+}
+
 function computeStock(movs){
+  // Para cada flor, el stock solo cuenta desde el último movimiento marcado como entregado
+  const lastEntregado={};
+  movs.forEach(m=>{
+    if(m.tipo==='salida'&&m.entregada&&(!lastEntregado[m.flor]||m.ts>lastEntregado[m.flor])){
+      lastEntregado[m.flor]=m.ts;
+    }
+  });
   const s={};
   movs.forEach(m=>{
+    const cutoff=lastEntregado[m.flor]||0;
+    if(m.ts<=cutoff)return; // ignorar movimientos antes del último entregado
     if(!s[m.flor])s[m.flor]={cos:0,sal:0};
     if(m.tipo==='cosecha')s[m.flor].cos+=m.cant;
-    else s[m.flor].sal+=m.cant;
+    else if(!m.entregada)s[m.flor].sal+=m.cant; // solo salidas pendientes restan stock
   });
   return s;
+}
+
+function computeTotalesEntregados(movs){
+  const totals={};
+  movs.forEach(m=>{
+    if(m.tipo==='salida'&&m.entregada){
+      totals[m.flor]=(totals[m.flor]||0)+m.cant;
+    }
+  });
+  Object.values(offsets).forEach(o=>{
+    if(o.cant>0)totals[o.flor]=(totals[o.flor]||0)+o.cant;
+  });
+  return totals;
 }
 
 function renderStock(stock){
@@ -470,6 +548,32 @@ function renderEntregas(movs){
   }).join('');
 }
 
+function renderTotales(movs){
+  const list=document.getElementById('totales-list');
+  const totals=computeTotalesEntregados(movs);
+  const flores=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]);
+  if(!flores.length){
+    list.innerHTML='<div class="empty" style="padding:20px"><div class="empty-txt">Sin entregas confirmadas aún.<br>Los totales aparecerán al marcar entregas.</div></div>';
+    return;
+  }
+  list.innerHTML=flores.map(f=>{
+    const key=florToKey(f);
+    const off=offsets[key]?offsets[key].cant:0;
+    const subTxt=off>0?`<div class="total-sub">Incluye ${off} paq. previos a la app</div>`:'';
+    return `<div class="total-card">
+      <div class="total-info">
+        <div class="total-nom">${f}</div>
+        ${subTxt}
+      </div>
+      <div class="total-right">
+        <div class="total-num">${totals[f]}</div>
+        <div class="total-lbl">paq. entregados</div>
+      </div>
+      <button class="total-edit" onclick="openOffsetModal('${f.replace(/'/g,"\\'")}')">✎</button>
+    </div>`;
+  }).join('');
+}
+
 function renderHist(movs){
   const list=document.getElementById('hist-list');
   const sorted=[...movs].sort((a,b)=>b.ts-a.ts).slice(0,40);
@@ -505,12 +609,14 @@ function setSyncState(state){
 async function loadData(quiet=false){
   if(!quiet)setSyncState('loading');
   try{
-    const data=await fbGet();
+    const [data,offs]=await Promise.all([fbGet(),fbGetOffsets()]);
     movimientos=data
       ?Object.entries(data).map(([id,v])=>({_id:id,...v}))
       :[];
+    offsets=offs||{};
     renderStock(computeStock(movimientos));
     renderEntregas(movimientos);
+    renderTotales(movimientos);
     renderHist(movimientos);
     setSyncState('ok');
   }catch(e){
@@ -701,6 +807,65 @@ async function saveFecha(){
     closeFechaModal();
     showToast('Fecha guardada ✓');
     await loadData(true);
+  }catch(e){
+    showToast('Error al guardar. Reintentá.');
+  }finally{
+    btn.disabled=false;btn.textContent='Guardar';
+  }
+}
+
+// ── ACUMULADO PREVIO (OFFSETS) ─────────────────────────────────────────────
+let offsetModalFlor=null;
+
+function openOffsetModal(flor){
+  offsetModalFlor=flor;
+  const wrap=document.getElementById('offset-flor-wrap');
+  if(flor){
+    wrap.innerHTML=`<div style="font-size:13px;font-weight:700;color:var(--tx);padding:4px 0">${flor}</div>`;
+    const key=florToKey(flor);
+    const current=offsets[key]?offsets[key].cant:0;
+    document.getElementById('offset-cant').value=current||'';
+  }else{
+    wrap.innerHTML=`<div class="select-wrap"><select id="offset-flor-sel" style="width:100%;padding:11px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:14px;font-family:'Montserrat',sans-serif;color:var(--tx);background:var(--sf);outline:none;-webkit-appearance:none;appearance:none;">
+      <option value="">Seleccioná una flor...</option>
+      <option>Lisianthus</option><option>Escabiosa</option><option>Perritos</option>
+      <option>Celosía</option><option>Cosmos</option><option>Delphinium</option><option>Ranúnculo</option>
+    </select><span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:12px;color:var(--tx3)">▾</span></div>`;
+    document.getElementById('offset-cant').value='';
+  }
+  document.getElementById('btn-offset-save').disabled=false;
+  document.getElementById('btn-offset-save').textContent='Guardar';
+  document.getElementById('offset-bg').classList.add('open');
+  setTimeout(()=>document.getElementById('offset-cant').focus(),150);
+}
+
+function closeOffsetModal(){
+  offsetModalFlor=null;
+  document.getElementById('offset-bg').classList.remove('open');
+}
+
+async function saveOffset(){
+  let flor=offsetModalFlor;
+  if(!flor){
+    const sel=document.getElementById('offset-flor-sel');
+    flor=sel?sel.value:'';
+  }
+  if(!flor){showToast('Seleccioná una flor');return;}
+  const cant=parseInt(document.getElementById('offset-cant').value)||0;
+  const btn=document.getElementById('btn-offset-save');
+  btn.disabled=true;btn.textContent='Guardando...';
+  try{
+    const key=florToKey(flor);
+    if(cant>0){
+      await fbSetOffset(key,{flor,cant});
+      offsets[key]={flor,cant};
+    }else{
+      await fbDeleteOffset(key);
+      delete offsets[key];
+    }
+    closeOffsetModal();
+    renderTotales(movimientos);
+    showToast('Acumulado guardado ✓');
   }catch(e){
     showToast('Error al guardar. Reintentá.');
   }finally{
