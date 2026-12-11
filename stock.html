@@ -64,6 +64,8 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .disp-lbl{font-size:9px;color:var(--tx3);text-align:right;margin-top:1px;}
 .stock-edit{display:block;margin:5px 0 0 auto;background:none;border:1.5px solid var(--br2);border-radius:20px;padding:3px 10px;font-size:9px;font-weight:600;color:var(--tx3);cursor:pointer;font-family:'Montserrat',sans-serif;}
 .stock-edit:active{color:var(--bordo);border-color:var(--bordo);}
+.stock-del{background:none;border:none;font-size:15px;color:var(--tx3);cursor:pointer;padding:4px 2px;opacity:.4;flex-shrink:0;align-self:flex-start;}
+.stock-del:active{opacity:1;color:var(--rojo);}
 
 /* ENTREGAS */
 .entrega-list{display:flex;flex-direction:column;gap:10px;padding:0 13px;}
@@ -411,6 +413,7 @@ async function fbDeleteOffset(key){
 let movimientos=[];
 let offsets={};
 let pendingDeleteId=null;
+let pendingDeleteFlor=null;
 
 function florToKey(flor){
   return flor.replace(/[.#$\[\]\/\s]/g,'_');
@@ -481,6 +484,7 @@ function renderStock(stock){
         <div class="disp-lbl">paq. disponibles</div>
         <button class="stock-edit" onclick="openAjusteModal('${f.replace(/'/g,"\\'")}',${disp})">ajustar</button>
       </div>
+      <button class="stock-del" onclick="askDeleteFlor('${f.replace(/'/g,"\\'")}')">✕</button>
     </div>`;
   }).join('');
 }
@@ -786,24 +790,40 @@ function askDelete(id,flor,cant,tipo){
 
 function closeDelModal(){
   pendingDeleteId=null;
+  pendingDeleteFlor=null;
   document.getElementById('del-bg').classList.remove('open');
 }
 
 async function confirmDelete(){
-  if(!pendingDeleteId)return;
-  const id=pendingDeleteId;
   const btn=document.getElementById('btn-del-confirm');
   btn.disabled=true;btn.textContent='Eliminando...';
   try{
-    await fbDelete(id);
+    if(pendingDeleteFlor){
+      const flor=pendingDeleteFlor;
+      const lastTs=movimientos
+        .filter(m=>m.tipo==='salida'&&m.entregada&&m.flor===flor)
+        .reduce((max,m)=>Math.max(max,m.ts),0);
+      const toDelete=movimientos.filter(m=>m.flor===flor&&m.ts>lastTs);
+      await Promise.all(toDelete.map(m=>fbDelete(m._id)));
+    }else if(pendingDeleteId){
+      await fbDelete(pendingDeleteId);
+    }
     closeDelModal();
-    showToast('Movimiento eliminado');
+    showToast('Eliminado ✓');
     await loadData(true);
   }catch(e){
     showToast('Error al eliminar. Reintentá.');
   }finally{
     btn.disabled=false;btn.textContent='Eliminar';
   }
+}
+
+function askDeleteFlor(flor){
+  pendingDeleteFlor=flor;
+  pendingDeleteId=null;
+  document.getElementById('del-desc').textContent=
+    `Eliminar la tarjeta "${flor}" del stock. Esta acción no se puede deshacer.`;
+  document.getElementById('del-bg').classList.add('open');
 }
 
 // ── MARCAR ENTREGADO ───────────────────────────────────────────────────────
