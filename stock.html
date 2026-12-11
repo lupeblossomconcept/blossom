@@ -62,6 +62,8 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .disp-low{color:var(--am);}
 .disp-zero{color:var(--tx3);}
 .disp-lbl{font-size:9px;color:var(--tx3);text-align:right;margin-top:1px;}
+.stock-edit{display:block;margin:5px 0 0 auto;background:none;border:1.5px solid var(--br2);border-radius:20px;padding:3px 10px;font-size:9px;font-weight:600;color:var(--tx3);cursor:pointer;font-family:'Montserrat',sans-serif;}
+.stock-edit:active{color:var(--bordo);border-color:var(--bordo);}
 
 /* ENTREGAS */
 .entrega-list{display:flex;flex-direction:column;gap:10px;padding:0 13px;}
@@ -87,6 +89,7 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .hist-icon{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
 .hist-icon.cos{background:var(--verde-l);}
 .hist-icon.sal{background:var(--rojo-l);}
+.hist-icon.ajuste{background:var(--am-l);}
 .hist-body{flex:1;min-width:0;}
 .hist-line1{font-size:12px;font-weight:700;color:var(--tx);}
 .hist-line2{font-size:10px;color:var(--tx2);margin-top:2px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -277,6 +280,21 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   </div>
 </div>
 
+<!-- MODAL AJUSTE STOCK -->
+<div class="modal-bg" id="ajuste-bg" onclick="event.target===this&&closeAjusteModal()">
+  <div class="modal-sm" onclick="event.stopPropagation()">
+    <div class="modal-sm-tit" id="ajuste-tit">Ajustar stock</div>
+    <div class="modal-sm-sub">Escribí el nuevo total disponible. La diferencia se guarda como ajuste (no cuenta como venta).</div>
+    <input type="number" id="ajuste-cant" min="0" inputmode="numeric" placeholder="0"
+      style="width:100%;padding:13px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:22px;font-family:'Playfair Display',serif;color:var(--tx);outline:none;-webkit-appearance:none;text-align:center;margin-bottom:4px;">
+    <div id="ajuste-hint" style="font-size:10px;color:var(--tx3);text-align:center;min-height:16px;margin-top:3px"></div>
+    <div class="modal-btns" style="margin-top:12px">
+      <button class="btn-cancel" onclick="closeAjusteModal()">Cancelar</button>
+      <button class="btn-save cos" id="btn-ajuste-save" onclick="saveAjuste()">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL ACUMULADO PREVIO -->
 <div class="modal-bg" id="offset-bg" onclick="event.target===this&&closeOffsetModal()">
   <div class="modal-sm" onclick="event.stopPropagation()">
@@ -409,10 +427,14 @@ function computeStock(movs){
   const s={};
   movs.forEach(m=>{
     const cutoff=lastEntregado[m.flor]||0;
-    if(m.ts<=cutoff)return; // ignorar movimientos antes del último entregado
+    if(m.ts<=cutoff)return;
     if(!s[m.flor])s[m.flor]={cos:0,sal:0};
     if(m.tipo==='cosecha')s[m.flor].cos+=m.cant;
-    else if(!m.entregada)s[m.flor].sal+=m.cant; // solo salidas pendientes restan stock
+    else if(m.tipo==='ajuste'){
+      if(m.dir==='suma')s[m.flor].cos+=m.cant;
+      else s[m.flor].cos=Math.max(0,s[m.flor].cos-m.cant);
+    }
+    else if(m.tipo==='salida'&&!m.entregada)s[m.flor].sal+=m.cant;
   });
   return s;
 }
@@ -457,6 +479,7 @@ function renderStock(stock){
       <div class="stock-right">
         <div class="disp-num ${cls}">${disp}</div>
         <div class="disp-lbl">paq. disponibles</div>
+        <button class="stock-edit" onclick="openAjusteModal('${f.replace(/'/g,"\\'")}',${disp})">ajustar</button>
       </div>
     </div>`;
   }).join('');
@@ -580,17 +603,27 @@ function renderHist(movs){
   if(!sorted.length){list.innerHTML='';return;}
   list.innerHTML=sorted.map(m=>{
     const esCos=m.tipo==='cosecha';
-    const linea2=esCos
-      ?[m.nota,fmtTs(m.ts)].filter(Boolean).join(' · ')
-      :[m.cliente,m.entregada?'✓ entregado':null,fmtTs(m.ts)].filter(Boolean).join(' · ');
-    return `<div class="hist-item" style="${m.entregada?'opacity:.5':''}">
-      <div class="hist-icon ${esCos?'cos':'sal'}">${esCos?'🌿':m.entregada?'✓':'📦'}</div>
+    const esAjuste=m.tipo==='ajuste';
+    let iconClass,icon,cantClass,cantPfx,linea2;
+    if(esCos){
+      iconClass='cos';icon='🌿';cantClass='cos';cantPfx='+';
+      linea2=[m.nota,fmtTs(m.ts)].filter(Boolean).join(' · ');
+    }else if(esAjuste){
+      iconClass='ajuste';icon=m.dir==='suma'?'➕':'➖';
+      cantClass=m.dir==='suma'?'cos':'sal';cantPfx=m.dir==='suma'?'+':'-';
+      linea2=['ajuste',fmtTs(m.ts)].join(' · ');
+    }else{
+      iconClass='sal';icon=m.entregada?'✓':'📦';cantClass='sal';cantPfx='-';
+      linea2=[m.cliente,m.entregada?'✓ entregado':null,fmtTs(m.ts)].filter(Boolean).join(' · ');
+    }
+    return `<div class="hist-item${m.tipo==='salida'?' sal-item':''}" style="${m.entregada?'opacity:.5':''}">
+      <div class="hist-icon ${iconClass}">${icon}</div>
       <div class="hist-body">
         <div class="hist-line1">${m.flor}</div>
         <div class="hist-line2">${linea2}</div>
       </div>
       <div class="hist-right">
-        <div class="hist-cant ${esCos?'cos':'sal'}">${esCos?'+':'-'}${m.cant}</div>
+        <div class="hist-cant ${cantClass}">${cantPfx}${m.cant}</div>
         <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'${m.tipo}')">✕</button>
       </div>
     </div>`;
@@ -645,6 +678,10 @@ const COLORES={
   'Escabiosa':[
     {label:'Blanca', hex:'#9ca3af',bg:'#f9fafb'},
     {label:'Morada', hex:'#7c3aed',bg:'#f5f3ff'},
+  ],
+  'Cosmos':[
+    {label:'Rosado',hex:'#ec4899',bg:'#fdf2f8'},
+    {label:'Blanco',hex:'#9ca3af',bg:'#f9fafb'},
   ],
 };
 let selectedColor=null;
@@ -741,8 +778,9 @@ async function saveMovimiento(){
 // ── ELIMINAR ───────────────────────────────────────────────────────────────
 function askDelete(id,flor,cant,tipo){
   pendingDeleteId=id;
+  const pfx=tipo==='cosecha'?'+':tipo==='ajuste'?'±':'−';
   document.getElementById('del-desc').textContent=
-    `Eliminar: ${tipo==='cosecha'?'+':'−'}${cant} ${flor}. Esta acción no se puede deshacer.`;
+    `Eliminar: ${pfx}${cant} ${flor}. Esta acción no se puede deshacer.`;
   document.getElementById('del-bg').classList.add('open');
 }
 
@@ -806,6 +844,54 @@ async function saveFecha(){
     await fbPatch(pendingFechaId,{fechaEntrega:val});
     closeFechaModal();
     showToast('Fecha guardada ✓');
+    await loadData(true);
+  }catch(e){
+    showToast('Error al guardar. Reintentá.');
+  }finally{
+    btn.disabled=false;btn.textContent='Guardar';
+  }
+}
+
+// ── AJUSTE DE STOCK ────────────────────────────────────────────────────────
+let ajusteModalFlor=null,ajusteDispActual=0;
+
+function openAjusteModal(flor,dispActual){
+  ajusteModalFlor=flor;
+  ajusteDispActual=dispActual;
+  document.getElementById('ajuste-tit').textContent=`Ajustar — ${flor}`;
+  document.getElementById('ajuste-cant').value=dispActual;
+  document.getElementById('ajuste-hint').textContent=`Actual: ${dispActual} paq. disponibles`;
+  document.getElementById('btn-ajuste-save').disabled=false;
+  document.getElementById('btn-ajuste-save').textContent='Guardar';
+  document.getElementById('ajuste-bg').classList.add('open');
+  setTimeout(()=>{const i=document.getElementById('ajuste-cant');i.focus();i.select();},150);
+}
+
+function closeAjusteModal(){
+  ajusteModalFlor=null;
+  document.getElementById('ajuste-bg').classList.remove('open');
+}
+
+document.getElementById('ajuste-cant').addEventListener('input',function(){
+  const nuevo=parseInt(this.value)||0;
+  const diff=nuevo-ajusteDispActual;
+  const h=document.getElementById('ajuste-hint');
+  if(diff>0)h.textContent=`Se agregarán ${diff} paq. al stock`;
+  else if(diff<0)h.textContent=`Se quitarán ${Math.abs(diff)} paq. del stock`;
+  else h.textContent=`Sin cambios`;
+});
+
+async function saveAjuste(){
+  if(!ajusteModalFlor)return;
+  const nuevo=parseInt(document.getElementById('ajuste-cant').value)||0;
+  const diff=nuevo-ajusteDispActual;
+  if(diff===0){closeAjusteModal();return;}
+  const btn=document.getElementById('btn-ajuste-save');
+  btn.disabled=true;btn.textContent='Guardando...';
+  try{
+    await fbPost({tipo:'ajuste',dir:diff>0?'suma':'resta',cant:Math.abs(diff),flor:ajusteModalFlor,ts:Date.now()});
+    closeAjusteModal();
+    showToast('Stock ajustado ✓');
     await loadData(true);
   }catch(e){
     showToast('Error al guardar. Reintentá.');
