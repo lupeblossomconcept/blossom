@@ -438,30 +438,15 @@ function florToKey(flor){
 }
 
 function computeStock(movs){
-  // Para cada flor, el stock solo cuenta desde el último movimiento marcado como entregado
-  const lastEntregado={};
-  movs.forEach(m=>{
-    if(m.tipo==='salida'&&m.entregada&&(!lastEntregado[m.flor]||m.ts>lastEntregado[m.flor])){
-      lastEntregado[m.flor]=m.ts;
-    }
-  });
   const s={};
   movs.forEach(m=>{
-    const cutoff=lastEntregado[m.flor]||0;
-    // Pedidos pendientes siempre restan, sin importar cuándo fueron registrados
-    if(m.tipo==='salida'&&!m.entregada){
-      if(!s[m.flor])s[m.flor]={cos:0,sal:0};
-      s[m.flor].sal+=m.cant;
-      return;
-    }
-    // Cosechas y ajustes solo cuentan después del último entregado
-    if(m.ts<=cutoff)return;
     if(!s[m.flor])s[m.flor]={cos:0,sal:0};
     if(m.tipo==='cosecha')s[m.flor].cos+=m.cant;
     else if(m.tipo==='ajuste'){
       if(m.dir==='suma')s[m.flor].cos+=m.cant;
       else s[m.flor].cos=Math.max(0,s[m.flor].cos-m.cant);
     }
+    else if(m.tipo==='salida')s[m.flor].sal+=m.cant; // pendientes y entregadas restan igual
   });
   return s;
 }
