@@ -438,15 +438,25 @@ function florToKey(flor){
 }
 
 function computeStock(movs){
+  // El corte de ciclo lo marca un evento tipo 'reset' (cuando se toca ✕ en la tarjeta)
+  const lastReset={};
+  movs.forEach(m=>{
+    if(m.tipo==='reset'&&(!lastReset[m.flor]||m.ts>lastReset[m.flor])){
+      lastReset[m.flor]=m.ts;
+    }
+  });
   const s={};
   movs.forEach(m=>{
+    if(m.tipo==='reset')return;
+    const cutoff=lastReset[m.flor]||0;
+    if(m.ts<=cutoff)return;
     if(!s[m.flor])s[m.flor]={cos:0,sal:0};
     if(m.tipo==='cosecha')s[m.flor].cos+=m.cant;
     else if(m.tipo==='ajuste'){
       if(m.dir==='suma')s[m.flor].cos+=m.cant;
       else s[m.flor].cos=Math.max(0,s[m.flor].cos-m.cant);
     }
-    else if(m.tipo==='salida')s[m.flor].sal+=m.cant; // pendientes y entregadas restan igual
+    else if(m.tipo==='salida')s[m.flor].sal+=m.cant;
   });
   return s;
 }
@@ -618,6 +628,18 @@ function renderHist(movs){
   const sorted=[...movs].sort((a,b)=>b.ts-a.ts).slice(0,40);
   if(!sorted.length){list.innerHTML='';return;}
   list.innerHTML=sorted.map(m=>{
+    if(m.tipo==='reset'){
+      return `<div class="hist-item" style="opacity:.4">
+        <div class="hist-icon ajuste">🔄</div>
+        <div class="hist-body">
+          <div class="hist-line1">${m.flor}</div>
+          <div class="hist-line2">nueva cosecha · ${fmtTs(m.ts)}</div>
+        </div>
+        <div class="hist-right">
+          <button class="hist-del" onclick="askDelete('${m._id}','${m.flor}',0,'reset')">✕</button>
+        </div>
+      </div>`;
+    }
     const esCos=m.tipo==='cosecha';
     const esAjuste=m.tipo==='ajuste';
     let iconClass,icon,cantClass,cantPfx,linea2;
@@ -793,38 +815,38 @@ async function saveMovimiento(){
 
 // ── ELIMINAR ───────────────────────────────────────────────────────────────
 function askDelete(id,flor,cant,tipo){
+  pendingDeleteFlor=null;
   pendingDeleteId=id;
   const pfx=tipo==='cosecha'?'+':tipo==='ajuste'?'±':'−';
   document.getElementById('del-desc').textContent=
     `Eliminar: ${pfx}${cant} ${flor}. Esta acción no se puede deshacer.`;
+  document.getElementById('btn-del-confirm').textContent='Eliminar';
   document.getElementById('del-bg').classList.add('open');
 }
 
 function closeDelModal(){
   pendingDeleteId=null;
   pendingDeleteFlor=null;
+  document.getElementById('btn-del-confirm').textContent='Eliminar';
   document.getElementById('del-bg').classList.remove('open');
 }
 
 async function confirmDelete(){
   const btn=document.getElementById('btn-del-confirm');
-  btn.disabled=true;btn.textContent='Eliminando...';
+  btn.disabled=true;btn.textContent='Guardando...';
   try{
     if(pendingDeleteFlor){
-      const flor=pendingDeleteFlor;
-      const lastTs=movimientos
-        .filter(m=>m.tipo==='salida'&&m.entregada&&m.flor===flor)
-        .reduce((max,m)=>Math.max(max,m.ts),0);
-      const toDelete=movimientos.filter(m=>m.flor===flor&&m.ts>lastTs);
-      await Promise.all(toDelete.map(m=>fbDelete(m._id)));
+      await fbPost({tipo:'reset',flor:pendingDeleteFlor,ts:Date.now()});
+      closeDelModal();
+      showToast('Nueva cosecha iniciada ✓');
     }else if(pendingDeleteId){
       await fbDelete(pendingDeleteId);
+      closeDelModal();
+      showToast('Eliminado ✓');
     }
-    closeDelModal();
-    showToast('Eliminado ✓');
     await loadData(true);
   }catch(e){
-    showToast('Error al eliminar. Reintentá.');
+    showToast('Error. Reintentá.');
   }finally{
     btn.disabled=false;btn.textContent='Eliminar';
   }
@@ -834,7 +856,8 @@ function askDeleteFlor(flor){
   pendingDeleteFlor=flor;
   pendingDeleteId=null;
   document.getElementById('del-desc').textContent=
-    `Eliminar la tarjeta "${flor}" del stock. Esta acción no se puede deshacer.`;
+    `Iniciar nueva cosecha de "${flor}". El stock se reinicia desde cero — los datos anteriores quedan en el historial y en los totales entregados.`;
+  document.getElementById('btn-del-confirm').textContent='Nueva cosecha';
   document.getElementById('del-bg').classList.add('open');
 }
 
