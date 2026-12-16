@@ -865,8 +865,22 @@ function askDeleteFlor(flor){
 // ── MARCAR ENTREGADO ───────────────────────────────────────────────────────
 async function marcarEntregado(id){
   try{
+    const mov=movimientos.find(m=>m._id===id);
     await fbPatch(id,{entregada:true});
-    showToast('¡Entregado! ✓');
+    // Si era el último pedido pendiente de esa flor → cierre automático de ciclo
+    if(mov){
+      const quedanPendientes=movimientos.filter(m=>
+        m._id!==id&&m.tipo==='salida'&&!m.entregada&&m.flor===mov.flor
+      );
+      if(quedanPendientes.length===0){
+        await fbPost({tipo:'reset',flor:mov.flor,ts:Date.now()});
+        showToast('¡Todo entregado! Ciclo cerrado ✓');
+      }else{
+        showToast('¡Entregado! ✓');
+      }
+    }else{
+      showToast('¡Entregado! ✓');
+    }
     await loadData(true);
   }catch(e){
     showToast('Error. Reintentá.');
