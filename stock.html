@@ -61,6 +61,7 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .disp-ok{color:var(--bordo);}
 .disp-low{color:var(--am);}
 .disp-zero{color:var(--tx3);}
+.disp-neg{color:var(--rojo);}
 .disp-lbl{font-size:9px;color:var(--tx3);text-align:right;margin-top:1px;}
 .stock-edit{display:block;margin:5px 0 0 auto;background:none;border:1.5px solid var(--br2);border-radius:20px;padding:3px 10px;font-size:9px;font-weight:600;color:var(--tx3);cursor:pointer;font-family:'Montserrat',sans-serif;}
 .stock-edit:active{color:var(--bordo);border-color:var(--bordo);}
@@ -486,8 +487,8 @@ function renderStock(stock){
   });
   grid.innerHTML=flores.map(f=>{
     const s=stock[f];
-    const disp=Math.max(0,s.cos-s.sal);
-    const cls=disp===0?'disp-zero':disp<=10?'disp-low':'disp-ok';
+    const disp=s.cos-s.sal;
+    const cls=disp<0?'disp-neg':disp===0?'disp-zero':disp<=10?'disp-low':'disp-ok';
     return `<div class="stock-card">
       <div class="stock-flor">
         <div class="stock-nom">${f}</div>
