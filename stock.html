@@ -66,6 +66,9 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .stock-edit:active{color:var(--bordo);border-color:var(--bordo);}
 .stock-del{background:none;border:none;font-size:15px;color:var(--tx3);cursor:pointer;padding:4px 2px;opacity:.4;flex-shrink:0;align-self:flex-start;}
 .stock-del:active{opacity:1;color:var(--rojo);}
+.entrega-cant-col{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;cursor:pointer;margin-right:4px;}
+.entrega-cant-col:active .entrega-cant{opacity:.6;}
+.entrega-edit-lbl{font-size:8px;color:var(--tx3);font-weight:600;margin-top:1px;}
 
 /* ENTREGAS */
 .entrega-list{display:flex;flex-direction:column;gap:10px;padding:0 13px;}
@@ -282,11 +285,25 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   </div>
 </div>
 
+<!-- MODAL EDITAR CANT ENTREGA -->
+<div class="modal-bg" id="editcant-bg" onclick="event.target===this&&closeEditCantModal()">
+  <div class="modal-sm" onclick="event.stopPropagation()">
+    <div class="modal-sm-tit">✏️ Editar pedido</div>
+    <div class="modal-sm-sub" id="editcant-desc"></div>
+    <input type="number" id="editcant-input" min="1" inputmode="numeric" placeholder="0"
+      style="width:100%;padding:13px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:22px;font-family:'Playfair Display',serif;color:var(--tx);outline:none;-webkit-appearance:none;text-align:center;margin-bottom:4px;">
+    <div class="modal-btns" style="margin-top:12px">
+      <button class="btn-cancel" onclick="closeEditCantModal()">Cancelar</button>
+      <button class="btn-save sal" id="btn-editcant-save" onclick="saveEditCant()">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL AJUSTE STOCK -->
 <div class="modal-bg" id="ajuste-bg" onclick="event.target===this&&closeAjusteModal()">
   <div class="modal-sm" onclick="event.stopPropagation()">
     <div class="modal-sm-tit" id="ajuste-tit">Ajustar stock</div>
-    <div class="modal-sm-sub">Escribí el nuevo total disponible. La diferencia se guarda como ajuste (no cuenta como venta).</div>
+    <div class="modal-sm-sub">Escribí el nuevo total cosechado. Lo disponible se recalcula solo (cosechado − pedidos).</div>
     <input type="number" id="ajuste-cant" min="0" inputmode="numeric" placeholder="0"
       style="width:100%;padding:13px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:22px;font-family:'Playfair Display',serif;color:var(--tx);outline:none;-webkit-appearance:none;text-align:center;margin-bottom:4px;">
     <div id="ajuste-hint" style="font-size:10px;color:var(--tx3);text-align:center;min-height:16px;margin-top:3px"></div>
@@ -482,7 +499,7 @@ function renderStock(stock){
       <div class="stock-right">
         <div class="disp-num ${cls}">${disp}</div>
         <div class="disp-lbl">paq. disponibles</div>
-        <button class="stock-edit" onclick="openAjusteModal('${f.replace(/'/g,"\\'")}',${disp})">ajustar</button>
+        <button class="stock-edit" onclick="openAjusteModal('${f.replace(/'/g,"\\'")}',${s.cos})">ajustar cosecha</button>
       </div>
       <button class="stock-del" onclick="askDeleteFlor('${f.replace(/'/g,"\\'")}')">✕</button>
     </div>`;
@@ -561,7 +578,10 @@ function renderEntregas(movs){
             <button class="btn-entregado" onclick="marcarEntregado('${m._id}')">✓ Entregado</button>
           </div>
         </div>
-        <div class="entrega-cant">${m.cant}</div>
+        <div class="entrega-cant-col" onclick="openEditCantModal('${m._id}','${m.flor.replace(/'/g,"\\'")}',${m.cant})">
+          <div class="entrega-cant">${m.cant}</div>
+          <div class="entrega-edit-lbl">✎ editar</div>
+        </div>
         <button class="entrega-del" onclick="askDelete('${m._id}','${m.flor}',${m.cant},'salida')">✕</button>
       </div>`;
     }).join('');
@@ -872,15 +892,51 @@ async function saveFecha(){
   }
 }
 
-// ── AJUSTE DE STOCK ────────────────────────────────────────────────────────
-let ajusteModalFlor=null,ajusteDispActual=0;
+// ── EDITAR CANT ENTREGA ────────────────────────────────────────────────────
+let editCantId=null;
 
-function openAjusteModal(flor,dispActual){
+function openEditCantModal(id,flor,cant){
+  editCantId=id;
+  document.getElementById('editcant-desc').textContent=flor;
+  document.getElementById('editcant-input').value=cant;
+  document.getElementById('btn-editcant-save').disabled=false;
+  document.getElementById('btn-editcant-save').textContent='Guardar';
+  document.getElementById('editcant-bg').classList.add('open');
+  setTimeout(()=>{const i=document.getElementById('editcant-input');i.focus();i.select();},150);
+}
+
+function closeEditCantModal(){
+  editCantId=null;
+  document.getElementById('editcant-bg').classList.remove('open');
+}
+
+async function saveEditCant(){
+  if(!editCantId)return;
+  const cant=parseInt(document.getElementById('editcant-input').value)||0;
+  if(cant<=0){showToast('Ingresá una cantidad mayor a 0');return;}
+  const btn=document.getElementById('btn-editcant-save');
+  btn.disabled=true;btn.textContent='Guardando...';
+  try{
+    await fbPatch(editCantId,{cant});
+    closeEditCantModal();
+    showToast('Pedido actualizado ✓');
+    await loadData(true);
+  }catch(e){
+    showToast('Error al guardar. Reintentá.');
+  }finally{
+    btn.disabled=false;btn.textContent='Guardar';
+  }
+}
+
+// ── AJUSTE DE STOCK ────────────────────────────────────────────────────────
+let ajusteModalFlor=null,ajusteCosActual=0;
+
+function openAjusteModal(flor,cosActual){
   ajusteModalFlor=flor;
-  ajusteDispActual=dispActual;
-  document.getElementById('ajuste-tit').textContent=`Ajustar — ${flor}`;
-  document.getElementById('ajuste-cant').value=dispActual;
-  document.getElementById('ajuste-hint').textContent=`Actual: ${dispActual} paq. disponibles`;
+  ajusteCosActual=cosActual;
+  document.getElementById('ajuste-tit').textContent=`Ajustar cosecha — ${flor}`;
+  document.getElementById('ajuste-cant').value=cosActual;
+  document.getElementById('ajuste-hint').textContent=`Actual: ${cosActual} paq. cosechados`;
   document.getElementById('btn-ajuste-save').disabled=false;
   document.getElementById('btn-ajuste-save').textContent='Guardar';
   document.getElementById('ajuste-bg').classList.add('open');
@@ -894,17 +950,17 @@ function closeAjusteModal(){
 
 document.getElementById('ajuste-cant').addEventListener('input',function(){
   const nuevo=parseInt(this.value)||0;
-  const diff=nuevo-ajusteDispActual;
+  const diff=nuevo-ajusteCosActual;
   const h=document.getElementById('ajuste-hint');
-  if(diff>0)h.textContent=`Se agregarán ${diff} paq. al stock`;
-  else if(diff<0)h.textContent=`Se quitarán ${Math.abs(diff)} paq. del stock`;
+  if(diff>0)h.textContent=`Se agregarán ${diff} paq. a lo cosechado`;
+  else if(diff<0)h.textContent=`Se quitarán ${Math.abs(diff)} paq. de lo cosechado`;
   else h.textContent=`Sin cambios`;
 });
 
 async function saveAjuste(){
   if(!ajusteModalFlor)return;
   const nuevo=parseInt(document.getElementById('ajuste-cant').value)||0;
-  const diff=nuevo-ajusteDispActual;
+  const diff=nuevo-ajusteCosActual;
   if(diff===0){closeAjusteModal();return;}
   const btn=document.getElementById('btn-ajuste-save');
   btn.disabled=true;btn.textContent='Guardando...';
