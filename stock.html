@@ -836,7 +836,8 @@ async function confirmDelete(){
   btn.disabled=true;btn.textContent='Guardando...';
   try{
     if(pendingDeleteFlor){
-      await fbPost({tipo:'reset',flor:pendingDeleteFlor,ts:Date.now()});
+      const hoy=new Date();hoy.setHours(0,0,0,0);
+      await fbPost({tipo:'reset',flor:pendingDeleteFlor,ts:hoy.getTime()});
       closeDelModal();
       showToast('Nueva cosecha iniciada ✓');
     }else if(pendingDeleteId){
