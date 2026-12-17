@@ -368,6 +368,25 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .fp-dot.done{background:var(--verde);}
 .fp-prod-mini{display:flex;justify-content:space-between;font-size:11px;color:var(--tx3);padding:2px 0;}
 .fp-prod-mini b{color:var(--tx2);}
+
+/* CAMAS */
+.cama-card{background:var(--sf);border-radius:var(--r);margin:0 13px 10px;box-shadow:var(--shadow);overflow:hidden;}
+.cama-card.baja{opacity:.5;}
+.cama-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px;}
+.cama-nom{font-size:14px;font-weight:700;color:var(--tx);}
+.cama-ncamas{font-size:11px;color:var(--tx3);margin-top:2px;}
+.cama-badge{font-size:9px;font-weight:700;padding:3px 9px;border-radius:10px;text-transform:uppercase;letter-spacing:.04em;flex-shrink:0;}
+.cama-badge.activa{background:var(--rose);color:var(--bordo);}
+.cama-badge.cosechando{background:var(--verde-l);color:var(--verde);}
+.cama-badge.baja{background:var(--gris);color:var(--tx3);border:1px solid var(--br);}
+.cama-body{padding:0 14px 13px;}
+.cama-fecha-row{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx2);margin-bottom:3px;}
+.cama-fecha-lbl{color:var(--tx3);font-size:10px;flex-shrink:0;}
+.cama-dias-row{display:flex;gap:8px;margin-top:10px;}
+.cama-dia-box{flex:1;background:var(--gris);border-radius:var(--rs);padding:8px 6px;text-align:center;}
+.cama-dia-num{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--bordo);line-height:1;}
+.cama-dia-lbl{font-size:9px;color:var(--tx3);margin-top:2px;line-height:1.2;}
+.cama-nota{font-size:10px;color:var(--tx3);font-style:italic;margin-top:8px;}
 </style>
 </head>
 <body>
@@ -388,6 +407,7 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   <button class="ntab" id="nt-clima" onclick="showSec('clima')"><span class="ntab-icon">🌡️</span>Clima</button>
   <button class="ntab" id="nt-tar" onclick="showSec('tar')"><span class="ntab-icon">✅</span>Tareas</button>
   <button class="ntab" id="nt-cfg" onclick="showSec('cfg')"><span class="ntab-icon">⚙️</span>Config</button>
+  <button class="ntab" id="nt-camas" onclick="showSec('camas')"><span class="ntab-icon">🌱</span>Camas</button>
   <button class="ntab" onclick="window.location.href='stock.html'"><span class="ntab-icon">🌸</span>Stock</button>
 </div>
 
@@ -647,6 +667,13 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   <div style="height:20px"></div>
 </div>
 
+<!-- CAMAS -->
+<div class="sec" id="sec-camas">
+  <div id="camas-list" style="padding-top:4px"></div>
+  <button class="add-btn" onclick="openModal('add-cama')">+ Agregar cama</button>
+  <div style="height:20px"></div>
+</div>
+
 </div><!-- /app -->
 
 <!-- MODALS -->
@@ -881,6 +908,7 @@ const DIAS_LABEL = {lunes:'Lunes',martes:'Martes',miercoles:'Miércoles',jueves:
 const DIAS_SHORT = {lunes:'Lun',martes:'Mar',miercoles:'Mié',jueves:'Jue',viernes:'Vie',sabado:'Sáb',domingo:'Dom'};
 let temps  = JSON.parse(localStorage.getItem('pr_temps')  || '[]');
 let notas  = JSON.parse(localStorage.getItem('pr_notas')  || '[]');
+let camas  = JSON.parse(localStorage.getItem('pr_camas')  || '[]');
 let prods  = JSON.parse(localStorage.getItem('pr_prods')  || 'null') || DEF_PRODS.map(p=>({...p}));
 let fert_planes = JSON.parse(localStorage.getItem('pr_fert_planes')||'null') || DEF_FERT_PLANES.map(p=>JSON.parse(JSON.stringify(p)));
 // migración: restaurar ordenMezcla y E3 de Ranúnculo
@@ -1017,6 +1045,8 @@ async function loadAll(){
       fito_eventos=Array.isArray(raw)?raw:Object.values(raw).filter(v=>v&&v.id);
       localStorage.setItem('pr_fito_eventos',JSON.stringify(fito_eventos));
     }
+    if(d.camas!=null){camas=Array.isArray(d.camas)?d.camas:Object.values(d.camas).filter(Boolean);localStorage.setItem('pr_camas',JSON.stringify(camas));}
+    else{const t=await fbToken();fetch(`${FB_URL}/camas.json?auth=${t}`,{method:'PUT',body:JSON.stringify(camas)}).catch(()=>{});}
     if(d.fito_prods!=null){
       // Merge: Firebase base + productos locales personalizados que Firebase no tiene
       const defNames=new Set(DEF_FITO_PRODS.map(p=>p.nom));
@@ -1216,6 +1246,129 @@ function renderSem(){
 function delEv(id){ eventos=eventos.filter(e=>e.id!==id); save('pr_eventos',eventos); renderSem(); renderFertSem(); }
 
 // ── PLAN ──────────────────────────────────────────────────────────────────
+// ── CAMAS ─────────────────────────────────────────────────────────────────
+function diffDias(f1,f2){
+  const d1=new Date(f1+'T12:00:00');
+  const d2=f2?new Date(f2+'T12:00:00'):new Date();
+  return Math.max(0,Math.floor((d2-d1)/(1000*60*60*24)));
+}
+function fmtFechaCama(f){
+  if(!f)return '—';
+  const [y,m,d]=f.split('-');
+  const ms=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${parseInt(d)} ${ms[parseInt(m)-1]} ${y}`;
+}
+async function saveCamas(){
+  localStorage.setItem('pr_camas',JSON.stringify(camas));
+  try{const tok=await fbToken();await fetch(`${FB_URL}/camas.json?auth=${tok}`,{method:'PUT',body:JSON.stringify(camas)});}catch(e){}
+}
+function renderCamas(){
+  const wrap=document.getElementById('camas-list');
+  if(!wrap)return;
+  if(!camas.length){
+    wrap.innerHTML='<div style="padding:30px 20px;text-align:center;color:var(--tx3);font-size:12px;line-height:1.6">Sin camas registradas aún.<br>Agregá la primera con el botón de abajo.</div>';
+    return;
+  }
+  const sorted=[...camas].map((c,i)=>({...c,_idx:i})).sort((a,b)=>{
+    if(!!a.fechaBaja!==!!b.fechaBaja)return !!a.fechaBaja?1:-1;
+    return (b.fechaTrasplante||'').localeCompare(a.fechaTrasplante||'');
+  });
+  wrap.innerHTML=sorted.map(c=>{
+    const idx=c._idx;
+    const diasCama=diffDias(c.fechaTrasplante,c.fechaBaja||null);
+    const status=c.fechaBaja?'baja':c.fechaInicioCosecha?'cosechando':'activa';
+    const statusLabel={'activa':'En cama','cosechando':'Cosechando','baja':'Baja'}[status];
+    let diasBoxes=`<div class="cama-dia-box">
+      <div class="cama-dia-num" style="${status==='baja'?'color:var(--tx3)':''}">${diasCama}</div>
+      <div class="cama-dia-lbl">días en cama</div>
+    </div>`;
+    if(c.fechaInicioCosecha){
+      const diasCrec=diffDias(c.fechaTrasplante,c.fechaInicioCosecha);
+      const diasCos=diffDias(c.fechaInicioCosecha,c.fechaBaja||null);
+      diasBoxes+=`<div class="cama-dia-box">
+        <div class="cama-dia-num" style="color:var(--am)">${diasCrec}</div>
+        <div class="cama-dia-lbl">días a cosecha</div>
+      </div><div class="cama-dia-box">
+        <div class="cama-dia-num" style="color:var(--verde)">${diasCos}</div>
+        <div class="cama-dia-lbl">días cosechando</div>
+      </div>`;
+    }
+    return `<div class="cama-card${c.fechaBaja?' baja':''}">
+      <div class="cama-head">
+        <div>
+          <div class="cama-nom">${c.especie}</div>
+          <div class="cama-ncamas">${c.ncamas} cama${c.ncamas!=1?'s':''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:7px">
+          <span class="cama-badge ${status}">${statusLabel}</span>
+          <button class="icon-btn" onclick="openModal('edit-cama',${idx})" title="Editar">✏️</button>
+        </div>
+      </div>
+      <div class="cama-body">
+        <div class="cama-fecha-row"><span class="cama-fecha-lbl">Trasplante:</span>${fmtFechaCama(c.fechaTrasplante)}</div>
+        ${c.fechaInicioCosecha?`<div class="cama-fecha-row"><span class="cama-fecha-lbl">Inicio cosecha:</span>${fmtFechaCama(c.fechaInicioCosecha)}</div>`:''}
+        ${c.fechaBaja?`<div class="cama-fecha-row"><span class="cama-fecha-lbl">Baja:</span>${fmtFechaCama(c.fechaBaja)}</div>`:''}
+        <div class="cama-dias-row">${diasBoxes}</div>
+        ${c.nota?`<div class="cama-nota">${c.nota}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+function _camaModalHtml(c){
+  const opts=spp.map(e=>`<option${c&&c.especie===e.nom?' selected':''}>${e.nom}</option>`).join('');
+  return `
+    <div class="mfield"><label>Especie</label>
+      <select id="m-cama-esp" onchange="document.getElementById('m-cama-otro-w').style.display=this.value==='_otro'?'':'none'">
+        <option value="">Seleccioná...</option>${opts}
+        <option value="_otro"${c&&!spp.find(e=>e.nom===c.especie)?' selected':''}>Otra (escribir abajo)</option>
+      </select>
+    </div>
+    <div class="mfield" id="m-cama-otro-w" style="display:none"><label>Nombre especie</label>
+      <input type="text" id="m-cama-otro" value="${c&&!spp.find(e=>e.nom===c.especie)?c.especie:''}">
+    </div>
+    <div class="mfield"><label>Nº de camas</label>
+      <input type="number" id="m-cama-nc" min="1" value="${c?c.ncamas:1}">
+    </div>
+    <div class="mfield"><label>Fecha de trasplante</label>
+      <input type="date" id="m-cama-tp" value="${c&&c.fechaTrasplante||ds(new Date())}">
+    </div>
+    <div class="mfield"><label>Inicio de cosecha (opcional)</label>
+      <input type="date" id="m-cama-ic" value="${c&&c.fechaInicioCosecha||''}">
+    </div>
+    <div class="mfield"><label>Fecha de baja (opcional)</label>
+      <input type="date" id="m-cama-bj" value="${c&&c.fechaBaja||''}">
+    </div>
+    <div class="mfield"><label>Nota (opcional)</label>
+      <input type="text" id="m-cama-nota" placeholder="Ej: variedad, observación..." value="${c&&c.nota||''}">
+    </div>`;
+}
+function saveCama(idx){
+  const espSel=document.getElementById('m-cama-esp').value;
+  const espOtro=(document.getElementById('m-cama-otro')||{}).value||'';
+  const especie=(espSel==='_otro'?espOtro:espSel).trim();
+  if(!especie){toast('Seleccioná o escribí la especie','err');return;}
+  const nc=parseInt(document.getElementById('m-cama-nc').value)||1;
+  const tp=document.getElementById('m-cama-tp').value||null;
+  if(!tp){toast('La fecha de trasplante es obligatoria','err');return;}
+  const ic=document.getElementById('m-cama-ic').value||null;
+  const bj=document.getElementById('m-cama-bj').value||null;
+  const nota=document.getElementById('m-cama-nota').value.trim();
+  const entry={id:idx>=0?camas[idx].id:Date.now(),especie,ncamas:nc,fechaTrasplante:tp,fechaInicioCosecha:ic,fechaBaja:bj,nota};
+  if(idx<0)camas.push(entry);else camas[idx]=entry;
+  saveCamas();
+  closeOv();
+  renderCamas();
+  toast('Cama guardada ✓');
+}
+function deleteCama(idx){
+  if(!confirm('¿Eliminar esta cama? No se puede deshacer.'))return;
+  camas.splice(idx,1);
+  saveCamas();
+  closeOv();
+  renderCamas();
+  toast('Cama eliminada');
+}
+
 function renderPlan(){
   let _lep='';
   document.getElementById('plan-cards').innerHTML = sortedSpp().map(e=>{
@@ -1926,6 +2079,20 @@ function openModal(tipo, ctx){
       <button class="btn-sec" onclick="closeOv()">Cancelar</button>`;
     ov.classList.add('on');
     setTimeout(()=>{const n=document.getElementById('fp-nom');if(n)n.focus();},120);
+    return;
+  }
+
+  if(tipo==='add-cama'||tipo==='edit-cama'){
+    const c=tipo==='edit-cama'?camas[ctx]:null;
+    const idx=tipo==='edit-cama'?ctx:-1;
+    mi.innerHTML=`
+      <div class="modal-tit">${c?'✏️ Editar':'🌱 Nueva'} cama</div>
+      ${_camaModalHtml(c)}
+      <button class="btn-pri" onclick="saveCama(${idx})">Guardar</button>
+      ${c?`<button class="btn-sec" style="color:var(--rojo);margin-top:4px" onclick="deleteCama(${idx})">🗑 Eliminar</button>`:''}
+      <button class="btn-sec" onclick="closeOv()">Cancelar</button>`;
+    ov.classList.add('on');
+    if(c&&!spp.find(e=>e.nom===c.especie))document.getElementById('m-cama-otro-w').style.display='';
     return;
   }
 
@@ -3168,6 +3335,7 @@ function showSec(id){
   if(id==='aplics'){ if(_aplicsTab==='fert') renderFertSem(); else if(_aplicsTab==='hist') renderCultivoHist(); else { if(_fitoMode==='hist') renderFitoHist(); else renderFitoSem(); } }
   if(id==='agenda'){ renderAgenda(); }
   if(id==='notas') { const nf=document.getElementById('nota-fecha');if(nf&&!nf.value)nf.value=ds(new Date()); renderNotas(); }
+  if(id==='camas'){ renderCamas(); }
 }
 
 function toast(m,t=''){
