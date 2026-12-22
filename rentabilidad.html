@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Blossom · Resultados</title>
+<link rel="apple-touch-icon" href="img/logo-icon.png">
+<link rel="icon" href="img/logo-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bordo:#8b1a4a;--bordo2:#6d1339;--bordo3:#a8225a;
+  --rose:#f5e0ea;--rose2:#fdf5f9;
+  --verde:#1a5c2e;--verde-l:#e8f5ed;--verde-m:rgba(26,92,46,.18);
+  --rojo:#9e2020;--rojo-l:#fceaea;
+  --am:#6b4200;--am-l:#fff5e0;
+  --gris:#f8f6f7;--tx:#1a0f14;--tx2:#6b4a57;--tx3:#b09aa8;
+  --sf:#fff;--br:#e8dde4;--br2:#d4c4cc;
+  --r:14px;--rs:10px;
+  --shadow:0 2px 12px rgba(139,26,74,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);min-height:100vh;overscroll-behavior:none;}
+.app{max-width:430px;margin:0 auto;min-height:100vh;}
+
+.hdr{background:linear-gradient(135deg,var(--bordo2),var(--bordo3));color:#fff;padding:16px 16px 12px;position:sticky;top:0;z-index:100;box-shadow:0 2px 16px rgba(139,26,74,.25);}
+.hdr h1{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;}
+.hdr-sub{font-size:10px;opacity:.7;margin-top:2px;}
+.hdr-row{display:flex;align-items:center;justify-content:space-between;}
+.hdr-left{display:flex;align-items:center;gap:11px;}
+.hdr-logo{width:38px;height:38px;object-fit:contain;flex-shrink:0;}
+.sync-wrap{display:flex;align-items:center;gap:5px;font-size:9px;opacity:.8;}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;transition:background .4s;}
+.sync-dot.off{background:#f87171;}
+.sync-dot.spin{background:#fbbf24;animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+.section-tit{font-size:9.5px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.07em;padding:14px 13px 8px;}
+
+/* RESUMEN */
+.resumen{background:var(--sf);border-radius:var(--r);margin:12px 13px 0;padding:14px;box-shadow:var(--shadow);}
+.resumen-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;}
+.res-box{background:var(--gris);border-radius:var(--rs);padding:10px 12px;}
+.res-lbl{font-size:9px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;}
+.res-val{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--bordo);}
+.res-val.verde{color:var(--verde);}
+.res-val.rojo{color:var(--rojo);}
+
+/* CONFIG */
+.cfg-card{background:var(--sf);border-radius:var(--r);margin:10px 13px 0;padding:13px 15px;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.cfg-lbl{font-size:11px;font-weight:700;color:var(--tx2);flex:1;}
+.cfg-sub{font-size:10px;color:var(--tx3);margin-top:2px;}
+.cfg-inp-wrap{display:flex;align-items:center;gap:4px;flex-shrink:0;}
+.cfg-inp{width:100px;padding:7px 10px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:14px;font-family:'Montserrat',sans-serif;color:var(--tx);text-align:right;outline:none;}
+.cfg-inp:focus{border-color:var(--bordo);}
+.cfg-unit{font-size:10px;color:var(--tx3);white-space:nowrap;}
+
+/* ESPECIE CARD */
+.esp-card{background:var(--sf);border-radius:var(--r);margin:0 13px 10px;box-shadow:var(--shadow);overflow:hidden;}
+.esp-head{padding:12px 14px 10px;border-bottom:1px solid var(--br);}
+.esp-head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.esp-nom{font-size:15px;font-weight:700;color:var(--tx);}
+.esp-meta{font-size:10px;color:var(--tx3);margin-top:3px;}
+.margen-badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;flex-shrink:0;margin-top:1px;}
+.mb-alto{background:var(--verde-l);color:var(--verde);}
+.mb-medio{background:var(--rose);color:var(--bordo);}
+.mb-bajo{background:var(--am-l);color:var(--am);}
+.mb-neg{background:var(--rojo-l);color:var(--rojo);}
+.mb-nd{background:var(--gris);color:var(--tx3);}
+
+.esp-inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px;border-bottom:1px solid var(--br);}
+.inp-group{}
+.inp-lbl{font-size:9px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;}
+.inp-row{display:flex;align-items:center;gap:4px;}
+.inp-pre{font-size:11px;color:var(--tx3);}
+.esp-inp{width:100%;padding:8px 10px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:15px;font-family:'Playfair Display',serif;font-weight:700;color:var(--tx);outline:none;text-align:right;}
+.esp-inp:focus{border-color:var(--bordo);}
+
+.esp-metricas{display:grid;grid-template-columns:1fr 1fr 1fr;padding:11px 14px 13px;gap:8px;}
+.met-box{text-align:center;}
+.met-val{font-family:'Playfair Display',serif;font-size:16px;font-weight:700;line-height:1;}
+.met-lbl{font-size:9px;color:var(--tx3);margin-top:3px;line-height:1.2;}
+.met-val.ing{color:var(--bordo);}
+.met-val.cos{color:var(--tx2);}
+.met-val.mar.pos{color:var(--verde);}
+.met-val.mar.neg{color:var(--rojo);}
+
+.esp-desemp{background:var(--gris);border-top:1px solid var(--br);padding:9px 14px;display:flex;gap:14px;flex-wrap:wrap;}
+.des-item{font-size:10px;color:var(--tx3);}
+.des-item b{color:var(--tx2);}
+
+/* BOTONES */
+.btn-guardar{display:block;width:calc(100% - 26px);margin:4px 13px 90px;padding:14px;background:var(--bordo);color:#fff;border:none;border-radius:var(--r);font-family:'Montserrat',sans-serif;font-size:14px;font-weight:700;cursor:pointer;}
+.btn-guardar:active{opacity:.8;}
+.btn-add{display:block;width:calc(100% - 26px);margin:0 13px 8px;padding:12px;background:none;border:1.5px dashed var(--br2);border-radius:var(--r);font-family:'Montserrat',sans-serif;font-size:12px;font-weight:600;color:var(--tx3);cursor:pointer;text-align:center;}
+.btn-add:active{border-color:var(--bordo);color:var(--bordo);}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:flex-end;justify-content:center;}
+.modal-bg.open{display:flex;}
+.modal-sm{background:var(--sf);border-radius:20px 20px 0 0;width:100%;max-width:430px;padding:22px 18px calc(env(safe-area-inset-bottom,0px)+20px);}
+.modal-tit{font-size:15px;font-weight:700;margin-bottom:5px;}
+.modal-sub{font-size:12px;color:var(--tx3);margin-bottom:16px;line-height:1.5;}
+.mfield{margin-bottom:11px;}
+.mfield label{font-size:10px;font-weight:700;color:var(--tx2);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em;}
+.mfield input,.mfield select{width:100%;padding:11px 12px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:14px;font-family:'Montserrat',sans-serif;color:var(--tx);outline:none;background:var(--sf);-webkit-appearance:none;appearance:none;}
+.mfield input:focus,.mfield select:focus{border-color:var(--bordo);}
+.select-wrap{position:relative;}
+.select-wrap::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:12px;color:var(--tx3);}
+.modal-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px;}
+.btn-cancel{background:none;border:1.5px solid var(--br2);border-radius:var(--rs);padding:13px;font-family:'Montserrat',sans-serif;font-size:13px;font-weight:600;color:var(--tx2);cursor:pointer;}
+.btn-save{border:none;border-radius:var(--rs);padding:13px;font-family:'Montserrat',sans-serif;font-size:13px;font-weight:700;color:#fff;background:var(--bordo);cursor:pointer;}
+.btn-del{border:none;border-radius:var(--rs);padding:13px;font-family:'Montserrat',sans-serif;font-size:13px;font-weight:600;color:var(--rojo);background:var(--rojo-l);cursor:pointer;margin-top:8px;width:100%;}
+
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(80px);background:#1a0f14;color:#fff;padding:10px 20px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;transition:transform .28s ease;pointer-events:none;white-space:nowrap;}
+.toast.show{transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="hdr">
+  <div class="hdr-row">
+    <div class="hdr-left">
+      <img src="img/logo-blanco.png" alt="Blossom" class="hdr-logo">
+      <div>
+        <h1>Resultados</h1>
+        <div class="hdr-sub">Rentabilidad por especie · Blossom Concept</div>
+      </div>
+    </div>
+    <div class="sync-wrap">
+      <div id="sync-dot" class="sync-dot off"></div>
+      <span id="sync-lbl">—</span>
+    </div>
+  </div>
+</div>
+
+<!-- Resumen general -->
+<div class="section-tit">Resumen general</div>
+<div class="resumen">
+  <div class="resumen-grid" id="resumen-grid">
+    <div class="res-box"><div class="res-lbl">Ingreso total</div><div class="res-val" id="r-ing">—</div></div>
+    <div class="res-box"><div class="res-lbl">Costo total</div><div class="res-val" id="r-cos">—</div></div>
+    <div class="res-box"><div class="res-lbl">Margen neto</div><div class="res-val verde" id="r-mar">—</div></div>
+    <div class="res-box"><div class="res-lbl">% Rentabilidad</div><div class="res-val" id="r-pct">—</div></div>
+  </div>
+</div>
+
+<!-- Config -->
+<div class="section-tit">Parámetros</div>
+<div class="cfg-card">
+  <div>
+    <div class="cfg-lbl">Costo por cama / día</div>
+    <div class="cfg-sub">Incluye mano de obra, agua, insumos prorrateados</div>
+  </div>
+  <div class="cfg-inp-wrap">
+    <span class="cfg-unit">$</span>
+    <input class="cfg-inp" type="number" id="cfg-costo-dia" value="0" min="0" inputmode="numeric" oninput="recalcTodo()">
+    <span class="cfg-unit">/día</span>
+  </div>
+</div>
+
+<!-- Especies -->
+<div class="section-tit">Por especie</div>
+<div id="esp-list"></div>
+<button class="btn-add" onclick="openAddModal()">+ Agregar especie manualmente</button>
+<button class="btn-guardar" onclick="guardarTodo()">Guardar</button>
+
+</div><!-- /app -->
+
+<!-- MODAL AGREGAR ESPECIE -->
+<div class="modal-bg" id="add-modal" onclick="event.target===this&&closeAddModal()">
+  <div class="modal-sm" onclick="event.stopPropagation()">
+    <div class="modal-tit">➕ Agregar especie</div>
+    <div class="modal-sub">Podés agregar una especie que no tiene cama registrada aún.</div>
+    <div class="mfield">
+      <label>Especie</label>
+      <input type="text" id="add-esp-nom" placeholder="Ej: Lisianthus">
+    </div>
+    <div class="mfield">
+      <label>Nº de camas</label>
+      <input type="number" id="add-esp-nc" min="1" value="1" inputmode="numeric">
+    </div>
+    <div class="mfield">
+      <label>Días en cama</label>
+      <input type="number" id="add-esp-dias" min="1" value="1" inputmode="numeric">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeAddModal()">Cancelar</button>
+      <button class="btn-save" onclick="confirmarAdd()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const FB_BASE='https://blossom-concept-default-rtdb.firebaseio.com';
+const FB_API_KEY='AIzaSyDL7HnbFtMBCs0uBnkyDw9BEcxc2aRBMMY';
+const FB_EMAIL='contactoblossomconcept@gmail.com';
+let _fbTok=null,_fbTokExp=0;
+
+async function fbToken(){
+  if(_fbTok&&Date.now()<_fbTokExp-60000)return _fbTok;
+  const rt=localStorage.getItem('fb_rtoken');
+  if(rt){
+    try{
+      const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_API_KEY}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(rt)}`});
+      const d=await r.json();
+      if(d.id_token){_fbTok=d.id_token;_fbTokExp=Date.now()+d.expires_in*1000;localStorage.setItem('fb_rtoken',d.refresh_token);return _fbTok;}
+    }catch(e){}
+  }
+  return fbLogin();
+}
+
+function fbLogin(){
+  return new Promise(res=>{
+    let m=document.getElementById('fb-auth-modal');
+    if(!m){
+      m=document.createElement('div');m.id='fb-auth-modal';
+      m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center';
+      m.innerHTML=`<div style="background:#fff;border-radius:16px;padding:24px 22px;width:290px;max-width:92vw;box-shadow:0 8px 32px rgba(0,0,0,.18)">
+        <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:#8b1a4a;margin-bottom:3px">Blossom · Resultados</div>
+        <div style="font-size:11px;color:#b09aa8;margin-bottom:16px">Rentabilidad por especie</div>
+        <input id="fb-pwd" type="password" placeholder="Contraseña" autocomplete="current-password" style="width:100%;padding:11px 12px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;box-sizing:border-box;margin-bottom:12px;font-family:inherit;outline:none">
+        <button id="fb-btn" style="width:100%;padding:12px;background:#8b1a4a;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Ingresar</button>
+        <div id="fb-err" style="font-size:11px;color:#e53e3e;margin-top:8px;text-align:center;min-height:16px"></div>
+      </div>`;
+      document.body.appendChild(m);
+    }
+    m.style.display='flex';
+    const pwd=document.getElementById('fb-pwd'),btn=document.getElementById('fb-btn'),err=document.getElementById('fb-err');
+    pwd.value='';setTimeout(()=>pwd.focus(),150);
+    async function doLogin(){
+      if(!pwd.value){err.textContent='Ingresá la contraseña';return;}
+      btn.disabled=true;btn.textContent='Ingresando…';err.textContent='';
+      try{
+        const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:FB_EMAIL,password:pwd.value,returnSecureToken:true})});
+        const d=await r.json();
+        if(d.idToken){_fbTok=d.idToken;_fbTokExp=Date.now()+parseInt(d.expiresIn)*1000;localStorage.setItem('fb_rtoken',d.refreshToken);m.style.display='none';res(_fbTok);}
+        else{err.textContent='Contraseña incorrecta';btn.disabled=false;btn.textContent='Ingresar';}
+      }catch(e){err.textContent='Sin conexión';btn.disabled=false;btn.textContent='Ingresar';}
+    }
+    btn.onclick=doLogin;pwd.onkeydown=e=>{if(e.key==='Enter')doLogin();};
+  });
+}
+
+// ── ESTADO ────────────────────────────────────────────────────────────────
+// especies: [{nom, ncamas, dias, precio, paquetes, manual}]
+// precio y paquetes: editables por el usuario
+// ncamas y dias: vienen de camas (auto) o manual
+let especies=[];
+let costoDia=0;
+
+function clpFmt(n){
+  if(isNaN(n)||n===null)return '—';
+  return '$'+Math.round(n).toLocaleString('es-CL');
+}
+function pctFmt(n){
+  if(isNaN(n)||!isFinite(n))return '—';
+  return Math.round(n)+'%';
+}
+function diffDias(f1,f2){
+  const d1=new Date(f1+'T12:00:00');
+  const d2=f2?new Date(f2+'T12:00:00'):new Date();
+  return Math.max(0,Math.floor((d2-d1)/(1000*60*60*24)));
+}
+function baseEspecie(flor){return flor.split(' · ')[0].trim();}
+
+// ── CARGA DE DATOS ────────────────────────────────────────────────────────
+async function cargarDatos(){
+  setSyncState('loading');
+  try{
+    const tok=await fbToken();
+    // Cargar en paralelo: camas, stock movimientos, config rentab
+    const [rCamas,rStock,rCfg]=await Promise.all([
+      fetch(`${FB_BASE}/riego/camas.json?auth=${tok}`).then(r=>r.json()),
+      fetch(`${FB_BASE}/stock/mov.json?auth=${tok}`).then(r=>r.json()),
+      fetch(`${FB_BASE}/rentab.json?auth=${tok}`).then(r=>r.json())
+    ]);
+
+    // Config guardada
+    const cfg=rCfg||{};
+    costoDia=cfg.costoDia||0;
+    document.getElementById('cfg-costo-dia').value=costoDia;
+
+    // Paquetes entregados por especie (desde stock)
+    const entregadas=computeEntregadas(rStock);
+
+    // Construir lista de especies desde camas activas
+    const camasArr=rCamas&&!Array.isArray(rCamas)?Object.values(rCamas).filter(Boolean):(rCamas||[]);
+    // Agrupar por especie: usar la cama activa más reciente
+    const camasPorEsp={};
+    camasArr.forEach(c=>{
+      if(!c||!c.especie)return;
+      const prev=camasPorEsp[c.especie];
+      if(!prev||(!c.fechaBaja&&prev.fechaBaja)||
+         (!c.fechaBaja&&!prev.fechaBaja&&(c.fechaTrasplante||'')>(prev.fechaTrasplante||''))){
+        camasPorEsp[c.especie]=c;
+      }
+    });
+
+    // Especies guardadas en cfg
+    const cfgEsp=cfg.especies||{};
+
+    // Merge: camas activas + config guardada + entregadas
+    const nomsCamas=Object.keys(camasPorEsp);
+    const nomsGuardados=Object.keys(cfgEsp);
+    const todos=[...new Set([...nomsCamas,...nomsGuardados])].sort();
+
+    especies=todos.map(nom=>{
+      const c=camasPorEsp[nom];
+      const g=cfgEsp[nom]||{};
+      const ncamas=g.ncamas!=null?g.ncamas:(c?c.ncamas:1);
+      const dias=g.dias!=null?g.dias:(c?diffDias(c.fechaTrasplante,c.fechaBaja||null):0);
+      const diasCosecha=c&&c.fechaInicioCosecha?diffDias(c.fechaTrasplante,c.fechaInicioCosecha):null;
+      const diasCosechando=c&&c.fechaInicioCosecha?diffDias(c.fechaInicioCosecha,c.fechaBaja||null):null;
+      const paqStock=entregadas[nom]||0;
+      return{
+        nom,
+        ncamas,
+        dias,
+        diasCosecha,
+        diasCosechando,
+        precio:g.precio||0,
+        paquetes:g.paquetes!=null?g.paquetes:paqStock,
+        paqStock,
+        manual:g.manual||false
+      };
+    });
+
+    renderEspecies();
+    recalcTodo();
+    setSyncState('ok');
+  }catch(e){
+    setSyncState('off');
+  }
+}
+
+function computeEntregadas(movData){
+  if(!movData)return{};
+  const movs=Object.values(movData).filter(Boolean);
+  const lastReset={};
+  movs.forEach(m=>{
+    if(m.tipo==='reset'&&(!lastReset[m.flor]||m.ts>lastReset[m.flor]))lastReset[m.flor]=m.ts;
+  });
+  const totals={};
+  movs.forEach(m=>{
+    if(m.tipo!=='salida'||!m.entregada)return;
+    const cutoff=lastReset[m.flor]||0;
+    if(m.ts<=cutoff)return;
+    const base=baseEspecie(m.flor);
+    totals[base]=(totals[base]||0)+m.cant;
+  });
+  return totals;
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────
+function renderEspecies(){
+  const list=document.getElementById('esp-list');
+  if(!especies.length){
+    list.innerHTML='<div style="padding:20px 13px;font-size:12px;color:var(--tx3)">No hay camas registradas aún. Agregalas en la tab Camas de la app de riego, o usá el botón de abajo.</div>';
+    return;
+  }
+  list.innerHTML=especies.map((e,i)=>renderCard(e,i)).join('');
+}
+
+function renderCard(e,i){
+  const ing=e.precio*e.paquetes;
+  const cos=(e.ncamas*e.dias*costoDia);
+  const mar=ing-cos;
+  const pct=ing>0?mar/ing*100:null;
+  const paqCama=e.ncamas>0?(e.paquetes/e.ncamas).toFixed(1):0;
+  const ingCama=e.ncamas>0?Math.round(ing/e.ncamas):0;
+
+  let badgeClass='mb-nd',badgeTxt='Sin datos';
+  if(ing>0){
+    if(pct>=60){badgeClass='mb-alto';badgeTxt=pctFmt(pct);}
+    else if(pct>=35){badgeClass='mb-medio';badgeTxt=pctFmt(pct);}
+    else if(pct>=0){badgeClass='mb-bajo';badgeTxt=pctFmt(pct);}
+    else{badgeClass='mb-neg';badgeTxt=pctFmt(pct);}
+  }
+
+  const marClass=mar>=0?'pos':'neg';
+  let desempParts=[`<span class="des-item"><b>${paqCama}</b> paq/cama</span>`];
+  if(ingCama>0)desempParts.push(`<span class="des-item"><b>${clpFmt(ingCama)}</b>/cama</span>`);
+  if(e.diasCosecha!=null)desempParts.push(`<span class="des-item"><b>${e.diasCosecha}</b> días a cosecha</span>`);
+  if(e.diasCosechando!=null)desempParts.push(`<span class="des-item"><b>${e.diasCosechando}</b> días cosechando</span>`);
+
+  return`<div class="esp-card" id="card-${i}">
+    <div class="esp-head">
+      <div class="esp-head-row">
+        <div>
+          <div class="esp-nom">${e.nom}</div>
+          <div class="esp-meta">${e.ncamas} cama${e.ncamas!=1?'s':''} · ${e.dias} días</div>
+        </div>
+        <span class="margen-badge ${badgeClass}">${badgeTxt}</span>
+      </div>
+    </div>
+    <div class="esp-inputs">
+      <div class="inp-group">
+        <div class="inp-lbl">Precio / paq</div>
+        <div class="inp-row"><span class="inp-pre">$</span>
+          <input class="esp-inp" type="number" inputmode="numeric" value="${e.precio||''}" placeholder="0"
+            oninput="updateEsp(${i},'precio',this.value)">
+        </div>
+      </div>
+      <div class="inp-group">
+        <div class="inp-lbl">Paquetes vendidos</div>
+        <div class="inp-row">
+          <input class="esp-inp" type="number" inputmode="numeric" value="${e.paquetes||''}" placeholder="0"
+            oninput="updateEsp(${i},'paquetes',this.value)">
+        </div>
+      </div>
+    </div>
+    <div class="esp-metricas">
+      <div class="met-box">
+        <div class="met-val ing">${ing>0?clpFmt(ing):'—'}</div>
+        <div class="met-lbl">Ingreso bruto</div>
+      </div>
+      <div class="met-box">
+        <div class="met-val cos">${cos>0?clpFmt(cos):'—'}</div>
+        <div class="met-lbl">Costo camas</div>
+      </div>
+      <div class="met-box">
+        <div class="met-val mar ${marClass}">${ing>0?clpFmt(mar):'—'}</div>
+        <div class="met-lbl">Margen neto</div>
+      </div>
+    </div>
+    ${desempParts.length?`<div class="esp-desemp">${desempParts.join('')}</div>`:''}
+  </div>`;
+}
+
+function updateEsp(i,campo,val){
+  const n=parseFloat(val)||0;
+  especies[i][campo]=n;
+  // Re-render solo esta card para no perder foco
+  const cardEl=document.getElementById('card-'+i);
+  if(cardEl){
+    const ing=especies[i].precio*especies[i].paquetes;
+    const cos=especies[i].ncamas*especies[i].dias*costoDia;
+    const mar=ing-cos;
+    const pct=ing>0?mar/ing*100:null;
+    const paqCama=especies[i].ncamas>0?(especies[i].paquetes/especies[i].ncamas).toFixed(1):0;
+    const ingCama=especies[i].ncamas>0?Math.round(ing/especies[i].ncamas):0;
+    // Update badge
+    const badge=cardEl.querySelector('.margen-badge');
+    if(badge){
+      badge.className='margen-badge '+(ing===0?'mb-nd':pct>=60?'mb-alto':pct>=35?'mb-medio':pct>=0?'mb-bajo':'mb-neg');
+      badge.textContent=ing===0?'Sin datos':pctFmt(pct);
+    }
+    // Update metricas
+    const vals=cardEl.querySelectorAll('.met-val');
+    if(vals[0])vals[0].textContent=ing>0?clpFmt(ing):'—';
+    if(vals[1])vals[1].textContent=cos>0?clpFmt(cos):'—';
+    if(vals[2]){vals[2].textContent=ing>0?clpFmt(mar):'—';vals[2].className='met-val mar '+(mar>=0?'pos':'neg');}
+    // Update desempeño
+    const des=cardEl.querySelector('.esp-desemp');
+    if(des){
+      let parts=[`<span class="des-item"><b>${paqCama}</b> paq/cama</span>`];
+      if(ingCama>0)parts.push(`<span class="des-item"><b>${clpFmt(ingCama)}</b>/cama</span>`);
+      if(especies[i].diasCosecha!=null)parts.push(`<span class="des-item"><b>${especies[i].diasCosecha}</b> días a cosecha</span>`);
+      if(especies[i].diasCosechando!=null)parts.push(`<span class="des-item"><b>${especies[i].diasCosechando}</b> días cosechando</span>`);
+      des.innerHTML=parts.join('');
+    }
+  }
+  recalcResumen();
+}
+
+function recalcTodo(){
+  costoDia=parseFloat(document.getElementById('cfg-costo-dia').value)||0;
+  renderEspecies();
+  recalcResumen();
+}
+
+function recalcResumen(){
+  let totIng=0,totCos=0;
+  let hayDatos=false;
+  especies.forEach(e=>{
+    const ing=e.precio*e.paquetes;
+    const cos=e.ncamas*e.dias*costoDia;
+    if(ing>0)hayDatos=true;
+    totIng+=ing;totCos+=cos;
+  });
+  const totMar=totIng-totCos;
+  const totPct=totIng>0?totMar/totIng*100:null;
+  document.getElementById('r-ing').textContent=hayDatos?clpFmt(totIng):'—';
+  document.getElementById('r-cos').textContent=totCos>0?clpFmt(totCos):'—';
+  const rMar=document.getElementById('r-mar');
+  rMar.textContent=hayDatos?clpFmt(totMar):'—';
+  rMar.className='res-val '+(totMar>=0?'verde':'rojo');
+  document.getElementById('r-pct').textContent=hayDatos?pctFmt(totPct):'—';
+}
+
+// ── GUARDAR ───────────────────────────────────────────────────────────────
+async function guardarTodo(){
+  const btn=document.querySelector('.btn-guardar');
+  btn.textContent='Guardando...';btn.disabled=true;
+  try{
+    const tok=await fbToken();
+    costoDia=parseFloat(document.getElementById('cfg-costo-dia').value)||0;
+    const cfgEsp={};
+    especies.forEach(e=>{
+      cfgEsp[e.nom]={precio:e.precio,paquetes:e.paquetes,ncamas:e.ncamas,dias:e.dias,manual:e.manual};
+    });
+    await fetch(`${FB_BASE}/rentab.json?auth=${tok}`,{
+      method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({costoDia,especies:cfgEsp})
+    });
+    showToast('Guardado ✓');
+  }catch(e){showToast('Error al guardar. Reintentá.');}
+  finally{btn.textContent='Guardar';btn.disabled=false;}
+}
+
+// ── AGREGAR MANUAL ────────────────────────────────────────────────────────
+function openAddModal(){document.getElementById('add-modal').classList.add('open');}
+function closeAddModal(){document.getElementById('add-modal').classList.remove('open');}
+function confirmarAdd(){
+  const nom=document.getElementById('add-esp-nom').value.trim();
+  if(!nom){showToast('Escribí el nombre de la especie');return;}
+  const nc=parseInt(document.getElementById('add-esp-nc').value)||1;
+  const dias=parseInt(document.getElementById('add-esp-dias').value)||1;
+  if(especies.find(e=>e.nom===nom)){showToast('Ya existe esa especie');return;}
+  especies.push({nom,ncamas:nc,dias,diasCosecha:null,diasCosechando:null,precio:0,paquetes:0,paqStock:0,manual:true});
+  renderEspecies();
+  recalcResumen();
+  closeAddModal();
+  showToast('Especie agregada ✓');
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────
+function setSyncState(state){
+  const dot=document.getElementById('sync-dot');
+  const lbl=document.getElementById('sync-lbl');
+  dot.className='sync-dot';
+  if(state==='ok'){dot.style.background='#4ade80';lbl.textContent='En línea';}
+  else if(state==='loading'){dot.className='sync-dot spin';dot.style.background='#fbbf24';lbl.textContent='Cargando...';}
+  else{dot.className='sync-dot off';lbl.textContent='Sin conexión';}
+}
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+cargarDatos();
+</script>
+</body>
+</html>
