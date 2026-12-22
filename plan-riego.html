@@ -449,7 +449,11 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
     <div class="est-res" id="est-res">
       <div class="est-row" style="color:var(--tx3);font-size:12px">Seleccioná al menos una especie</div>
     </div>
-    <button class="btn-pri" style="margin-bottom:8px;margin-top:4px" onclick="saveEst()">🌱 Registrar fertilización</button>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;margin-top:4px">
+      <label style="font-size:10px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap">Costo total ($)</label>
+      <input type="number" id="est-costo" inputmode="numeric" placeholder="opcional" style="flex:1;padding:8px 10px;border:1.5px solid var(--br);border-radius:var(--rs);font-size:13px;font-family:'Montserrat',sans-serif;color:var(--tx);outline:none;background:var(--sf)">
+    </div>
+    <button class="btn-pri" style="margin-bottom:8px" onclick="saveEst()">🌱 Registrar fertilización</button>
     <button class="btn-sec" onclick="clearEst()">Limpiar selección</button>
   </div>
   <div id="esp-cards"></div>
@@ -1735,7 +1739,7 @@ function togCama(idx,n){
   if(sc.size===0){ estSel.delete(idx); delete estSelCamas[idx]; }
   renderEstChips(); calcEst();
 }
-function clearEst(){ estSel.clear(); estSelCamas={}; renderEstChips(); calcEst(); }
+function clearEst(){ estSel.clear(); estSelCamas={}; renderEstChips(); calcEst(); const ce=document.getElementById('est-costo');if(ce)ce.value=''; }
 function calcEst(){
   const L=pNum(document.getElementById('est-l').value);
   const A=17;
@@ -1767,6 +1771,8 @@ function saveEst(){
   if(!tot){ toast('Seleccioná al menos una cama','err'); return; }
   const lC=L/tot, mmC=+(lC/A).toFixed(3);
   const fecha=ds(new Date());
+  const costoTotalEst=parseFloat(document.getElementById('est-costo')?.value||0)||0;
+  const costoPorEsp=sel.length>0&&costoTotalEst>0?Math.round(costoTotalEst/sel.length):0;
   sel.forEach(idx=>{
     const e=spp[idx]; if(!e) return;
     const sc=estSelCamas[idx];
@@ -1775,7 +1781,8 @@ function saveEst(){
     eventos.push({ id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),
       fecha, especie:e.nom, min:0, mm:mmC, tipo:'fertilizacion',
       nota:`Estanque ${L}L ÷ ${tot} camas = ${lC.toFixed(1)} L/cama${camasTag}`,
-      camas: parcial?[...sc].sort((a,b)=>a-b):null });
+      camas: parcial?[...sc].sort((a,b)=>a-b):null,
+      ...(costoPorEsp>0?{costo_total:costoPorEsp}:{}) });
   });
   save('pr_eventos',eventos);
   clearEst();
@@ -2025,6 +2032,9 @@ function openModal(tipo, ctx){
           </div>
         </div>
       </div>
+      <div class="mfield"><label>Precio por kg o L ($) — opcional</label>
+        <input type="number" id="ap-precio" value="${p&&p.precio_uni?p.precio_uni:''}" inputmode="decimal" placeholder="ej: 8000">
+      </div>
       <button class="btn-pri" onclick="saveProd('${tipo}',${ctx!==undefined?ctx:'null'})">Guardar</button>
       <button class="btn-sec" onclick="closeOv()">Cancelar</button>`;
     ov.classList.add('on');
@@ -2040,6 +2050,7 @@ function openModal(tipo, ctx){
       <div class="modal-tit">💊 ${p?'Editar':'Nuevo'} fitosanitario</div>
       <div class="mfield"><label>Nombre</label><input id="fp-nom" value="${p?p.nom:''}" placeholder="ej: Amistar Top" autocomplete="off"></div>
       <div class="mfield"><label>Objetivo (plaga / enfermedad)</label><input id="fp-nota" value="${p?p.nota||'':''}" placeholder="ej: Fusarium, Botritis" autocomplete="off"></div>
+      <div class="mfield"><label>Precio por ${p&&p.uni==='g'?'g':'ml'} ($) — opcional</label><input type="number" id="fp-precio" value="${p&&p.precio_uni?p.precio_uni:''}" inputmode="decimal" placeholder="ej: 150"></div>
       <div class="mgrid2">
         <div class="mfield"><label>Unidad</label>
           <select id="fp-uni">
@@ -3066,6 +3077,10 @@ function saveFertReg(){
   });
 
   const prodNota=prodsList.map(p=>`${p.nom}: ${p.amt}${p.uni}`).join(' · ');
+  const costo_total_fert=prodsList.reduce((s,p)=>{
+    const def=prods.find(d=>d.id===p.prodId||d.nom===p.nom);
+    return s+(+(p.amt||0))*(def?.precio_uni||0);
+  },0);
   const ev={
     id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),
     fecha, tipo:'fertilizacion',
@@ -3077,7 +3092,8 @@ function saveFertReg(){
     especies:especiesList,
     mm:0,
     prods:prodsList,
-    nota:(nota+(nota&&prodNota?' · ':'')+prodNota).trim()
+    nota:(nota+(nota&&prodNota?' · ':'')+prodNota).trim(),
+    ...(costo_total_fert>0?{costo_total:Math.round(costo_total_fert)}:{})
   };
   eventos.push(ev);
   save('pr_eventos',eventos);
@@ -3299,7 +3315,8 @@ function saveFitoProd(tipo,ctx){
     dosis=parseFloat((document.getElementById('fp-dosis')?.value||'').replace(',','.'))||0;
     dosisCur=parseFloat((document.getElementById('fp-dosis-cur')?.value||'').replace(',','.'))||0;
   }
-  const prod={nom,uni,nota,via,dosis,dosisCur,...(via==='Ambas'?{dosisFoliar,dosisRiego}:{})};
+  const precio_uni=parseFloat((document.getElementById('fp-precio')?.value||'').replace(',','.'))||0;
+  const prod={nom,uni,nota,via,dosis,dosisCur,...(via==='Ambas'?{dosisFoliar,dosisRiego}:{}),...(precio_uni?{precio_uni}:{})};
   if(tipo==='add-fito-prod') fito_prods.push(prod);
   else fito_prods[ctx]=prod;
   save('pr_fito_prods',fito_prods);
@@ -3312,8 +3329,9 @@ function saveProd(tipo,ctx){
   const nom=(document.getElementById('ap-nom').value||'').trim();
   const unidad=document.getElementById('ap-uni').value||'kg';
   const dosis=parseFloat((document.getElementById('ap-dosis').value||'').replace(',','.'))||0;
+  const precio_uni=parseFloat((document.getElementById('ap-precio')?.value||'').replace(',','.'))||0;
   if(!nom){toast('Ingresá un nombre','err');return;}
-  const prod={id:tipo==='add-prod'?('p'+Date.now()):prods[ctx].id,nom,precio:0,unidad,dosis};
+  const prod={id:tipo==='add-prod'?('p'+Date.now()):prods[ctx].id,nom,precio:0,unidad,dosis,...(precio_uni?{precio_uni}:{})};
   if(tipo==='add-prod') prods.push(prod);
   else prods[ctx]=prod;
   save('pr_prods',prods);
@@ -4663,9 +4681,15 @@ function saveFitoReg(){
     return {nom:p.nom,qty:totalAmt?String(Math.round(totalAmt)):'',uni:p.uni,via,dosis:curDosis,litros:+litros.toFixed(1),nBomba:isFoliar?nBomba:undefined};
   });
   if(!prodsList.length){ toast('Seleccioná al menos un producto','err'); return; }
+  const costo_total_fito=prodsList.reduce((s,p)=>{
+    const def=fito_prods.find(f=>f.nom===p.nom);
+    const pu=def?.precio_uni||0;
+    return s+(parseFloat(p.qty)||0)*pu;
+  },0);
   const ev={
     id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),
-    fecha, especies, prods:prodsList, nota, camas
+    fecha, especies, prods:prodsList, nota, camas,
+    ...(costo_total_fito>0?{costo_total:Math.round(costo_total_fito)}:{})
   };
   fito_eventos.push(ev);
   save('pr_fito_eventos', fito_eventos);

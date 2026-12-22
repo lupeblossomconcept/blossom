@@ -91,6 +91,15 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .des-item{font-size:10px;color:var(--tx3);}
 .des-item b{color:var(--tx2);}
 
+/* SEGUIMIENTO REAL */
+.seg-card{background:var(--sf);border-radius:var(--r);margin:0 13px 11px;padding:14px;box-shadow:var(--shadow);}
+.seg-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px;}
+.seg-box{background:var(--gris);border-radius:var(--rs);padding:9px 11px;}
+.seg-lbl{font-size:9px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;}
+.seg-val{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;}
+.seg-sub{font-size:9px;color:var(--tx3);margin-top:2px;}
+.seg-tit{font-size:11px;font-weight:700;color:var(--tx2);}
+
 /* BOTONES */
 .btn-guardar{display:block;width:calc(100% - 26px);margin:4px 13px 90px;padding:14px;background:var(--bordo);color:#fff;border:none;border-radius:var(--r);font-family:'Montserrat',sans-serif;font-size:14px;font-weight:700;cursor:pointer;}
 .btn-guardar:active{opacity:.8;}
@@ -159,6 +168,38 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
     <span class="cfg-unit">$</span>
     <input class="cfg-inp" type="number" id="cfg-costo-dia" value="0" min="0" inputmode="numeric" oninput="recalcTodo()">
     <span class="cfg-unit">/día</span>
+  </div>
+</div>
+
+<!-- Seguimiento real -->
+<div class="section-tit">Seguimiento real</div>
+<div class="seg-card">
+  <div class="seg-tit">💰 Ventas registradas en Stock</div>
+  <div class="seg-grid">
+    <div class="seg-box">
+      <div class="seg-lbl">Ingresos reales</div>
+      <div class="seg-val verde" id="seg-ing">—</div>
+      <div class="seg-sub" id="seg-ing-sub">paquetes con valor registrado</div>
+    </div>
+    <div class="seg-box">
+      <div class="seg-lbl">Paq. con valor</div>
+      <div class="seg-val" style="color:var(--tx2)" id="seg-paq-val">—</div>
+      <div class="seg-sub" id="seg-paq-tot">de — entregados en ciclo</div>
+    </div>
+  </div>
+</div>
+<div class="seg-card" style="margin-top:0">
+  <div class="seg-tit">🧪 Gasto en insumos (fito + fertil)</div>
+  <div class="seg-grid">
+    <div class="seg-box">
+      <div class="seg-lbl">Total insumos</div>
+      <div class="seg-val" style="color:var(--am)" id="seg-ins">—</div>
+      <div class="seg-sub" id="seg-ins-sub">aplicaciones con costo registrado</div>
+    </div>
+    <div class="seg-box">
+      <div class="seg-lbl">Desglose</div>
+      <div style="font-size:10px;color:var(--tx3);margin-top:4px" id="seg-ins-det">—</div>
+    </div>
   </div>
 </div>
 
@@ -274,11 +315,13 @@ async function cargarDatos(){
   setSyncState('loading');
   try{
     const tok=await fbToken();
-    // Cargar en paralelo: camas, stock movimientos, config rentab
-    const [rCamas,rStock,rCfg]=await Promise.all([
+    // Cargar en paralelo: camas, stock movimientos, config rentab, fito eventos, eventos riego/fert
+    const [rCamas,rStock,rCfg,rFitoEvs,rEventos]=await Promise.all([
       fetch(`${FB_BASE}/riego/camas.json?auth=${tok}`).then(r=>r.json()),
       fetch(`${FB_BASE}/stock/mov.json?auth=${tok}`).then(r=>r.json()),
-      fetch(`${FB_BASE}/rentab.json?auth=${tok}`).then(r=>r.json())
+      fetch(`${FB_BASE}/rentab.json?auth=${tok}`).then(r=>r.json()),
+      fetch(`${FB_BASE}/riego/fito_eventos.json?auth=${tok}`).then(r=>r.json()),
+      fetch(`${FB_BASE}/riego/eventos.json?auth=${tok}`).then(r=>r.json())
     ]);
 
     // Config guardada
@@ -333,10 +376,50 @@ async function cargarDatos(){
 
     renderEspecies();
     recalcTodo();
+    renderSeguimientoReal(rStock, rFitoEvs, rEventos);
     setSyncState('ok');
   }catch(e){
     setSyncState('off');
   }
+}
+
+function renderSeguimientoReal(rStock, rFitoEvs, rEventos){
+  // ── Ingresos reales (valor_neto de salidas entregadas en ciclo actual) ──
+  const movs=rStock?Object.values(rStock).filter(Boolean):[];
+  const lastReset={};
+  movs.forEach(m=>{
+    if(m.tipo==='reset'&&(!lastReset[m.flor]||m.ts>lastReset[m.flor]))lastReset[m.flor]=m.ts;
+  });
+  let ingReal=0, paqConValor=0, paqTotalEntregados=0;
+  movs.forEach(m=>{
+    if(m.tipo!=='salida'||!m.entregada)return;
+    const cutoff=lastReset[m.flor]||0;
+    if(m.ts<=cutoff)return;
+    paqTotalEntregados+=m.cant;
+    if(m.valor_neto){ingReal+=m.valor_neto;paqConValor+=m.cant;}
+  });
+
+  // ── Gasto en insumos ──
+  const fitoEvs=rFitoEvs?(Array.isArray(rFitoEvs)?rFitoEvs:Object.values(rFitoEvs).filter(Boolean)):[];
+  const fertEvs=rEventos?(Array.isArray(rEventos)?rEventos:Object.values(rEventos).filter(Boolean)).filter(e=>e&&e.tipo==='fertilizacion'):[];
+  let gastoFito=0, aplsFito=0;
+  fitoEvs.forEach(e=>{if(e.costo_total){gastoFito+=e.costo_total;aplsFito++;}});
+  let gastoFert=0, aplsFert=0;
+  fertEvs.forEach(e=>{if(e.costo_total){gastoFert+=e.costo_total;aplsFert++;}});
+  const gastoTotal=gastoFito+gastoFert;
+
+  // ── Render ──
+  document.getElementById('seg-ing').textContent=ingReal>0?clpFmt(ingReal):'—';
+  document.getElementById('seg-ing').className='seg-val '+(ingReal>0?'verde':'');
+  document.getElementById('seg-ing-sub').textContent=paqConValor>0?`${paqConValor} paq. con valor registrado`:'Sin registros aún';
+  document.getElementById('seg-paq-val').textContent=paqConValor>0?paqConValor:'—';
+  document.getElementById('seg-paq-tot').textContent=`de ${paqTotalEntregados} entregados en ciclo`;
+  document.getElementById('seg-ins').textContent=gastoTotal>0?clpFmt(gastoTotal):'—';
+  document.getElementById('seg-ins-sub').textContent=gastoTotal>0?`${aplsFito+aplsFert} aplicación${aplsFito+aplsFert!==1?'es':''} con costo`:'Agregá precios en Fito/Fertil';
+  const det=[];
+  if(gastoFito>0)det.push(`💊 Fito: ${clpFmt(gastoFito)}`);
+  if(gastoFert>0)det.push(`🌿 Fertil: ${clpFmt(gastoFert)}`);
+  document.getElementById('seg-ins-det').textContent=det.join(' · ')||'Sin datos aún';
 }
 
 function computeEntregadas(movData){
