@@ -67,7 +67,6 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .stock-edit:active{color:var(--bordo);border-color:var(--bordo);}
 .stock-del{background:none;border:none;font-size:15px;color:var(--tx3);cursor:pointer;padding:4px 2px;opacity:.4;flex-shrink:0;align-self:flex-start;}
 .stock-del:active{opacity:1;color:var(--rojo);}
-.entrega-valor{font-size:10px;color:var(--verde);font-weight:600;margin:1px 0 2px;}
 .entrega-cant-col{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;cursor:pointer;margin-right:4px;}
 .entrega-cant-col:active .entrega-cant{opacity:.6;}
 .entrega-edit-lbl{font-size:8px;color:var(--tx3);font-weight:600;margin-top:1px;}
@@ -248,10 +247,6 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
       <div class="field" id="fecha-field" style="display:none">
         <label>Fecha de entrega (opcional)</label>
         <input type="date" id="m-fecha">
-      </div>
-      <div class="field" id="valor-field" style="display:none">
-        <label>Valor neto ($) — opcional</label>
-        <input type="number" id="m-valor" inputmode="numeric" placeholder="Ej: 45000" min="0">
       </div>
       <div class="field">
         <label>Nota (opcional)</label>
@@ -581,7 +576,6 @@ function renderEntregas(movs){
       return `<div class="entrega-item">
         <div class="entrega-item-left">
           <div class="entrega-flor">${m.flor}</div>
-          ${m.valor_neto?`<div class="entrega-valor">$${m.valor_neto.toLocaleString('es-CL')}</div>`:''}
           <div class="entrega-bottom">
             ${fechaBtn}
             <button class="btn-entregado" onclick="marcarEntregado('${m._id}')">✓ Entregado</button>
@@ -659,7 +653,7 @@ function renderHist(movs){
       linea2=['ajuste',fmtTs(m.ts)].join(' · ');
     }else{
       iconClass='sal';icon=m.entregada?'✓':'📦';cantClass='sal';cantPfx='-';
-      linea2=[m.cliente,m.entregada?'✓ entregado':null,m.valor_neto?'$'+m.valor_neto.toLocaleString('es-CL'):null,fmtTs(m.ts)].filter(Boolean).join(' · ');
+      linea2=[m.cliente,m.entregada?'✓ entregado':null,fmtTs(m.ts)].filter(Boolean).join(' · ');
     }
     return `<div class="hist-item${m.tipo==='salida'?' sal-item':''}" style="${m.entregada?'opacity:.5':''}">
       <div class="hist-icon ${iconClass}">${icon}</div>
@@ -778,7 +772,6 @@ function openModal(tipo){
   btn.disabled=false;
   document.getElementById('cliente-field').style.display=esCos?'none':'block';
   document.getElementById('fecha-field').style.display=esCos?'none':'block';
-  document.getElementById('valor-field').style.display=esCos?'none':'block';
   document.getElementById('m-fecha').value='';
   selectedColor=null;
   document.getElementById('otro-field').style.display='none';
@@ -789,7 +782,6 @@ function openModal(tipo){
   document.getElementById('m-cant').value='';
   document.getElementById('m-cliente').value='';
   document.getElementById('m-nota').value='';
-  document.getElementById('m-valor').value='';
   document.getElementById('modal-bg').classList.add('open');
   setTimeout(()=>document.getElementById('m-flor').focus(),120);
 }
@@ -808,7 +800,6 @@ async function saveMovimiento(){
   const cliente=document.getElementById('m-cliente').value.trim();
   const fechaEntrega=document.getElementById('m-fecha').value||null;
   const nota=document.getElementById('m-nota').value.trim();
-  const valorNeto=parseFloat(document.getElementById('m-valor').value)||null;
   if(!flor){showToast('Seleccioná o escribí el nombre de la flor');return;}
   if(cant<=0){showToast('Ingresá una cantidad mayor a 0');return;}
   const btn=document.getElementById('btn-save');
@@ -818,7 +809,6 @@ async function saveMovimiento(){
     if(cliente)mov.cliente=cliente;
     if(fechaEntrega)mov.fechaEntrega=fechaEntrega;
     if(nota)mov.nota=nota;
-    if(valorNeto&&modalTipo==='salida')mov.valor_neto=valorNeto;
     await fbPost(mov);
     closeModal();
     showToast(modalTipo==='cosecha'?'Cosecha registrada ✓':'Salida registrada ✓');

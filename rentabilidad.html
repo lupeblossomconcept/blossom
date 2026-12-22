@@ -91,14 +91,20 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
 .des-item{font-size:10px;color:var(--tx3);}
 .des-item b{color:var(--tx2);}
 
-/* SEGUIMIENTO REAL */
+/* INSUMOS */
 .seg-card{background:var(--sf);border-radius:var(--r);margin:0 13px 11px;padding:14px;box-shadow:var(--shadow);}
 .seg-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px;}
 .seg-box{background:var(--gris);border-radius:var(--rs);padding:9px 11px;}
 .seg-lbl{font-size:9px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;}
 .seg-val{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;}
 .seg-sub{font-size:9px;color:var(--tx3);margin-top:2px;}
-.seg-tit{font-size:11px;font-weight:700;color:var(--tx2);}
+.ins-item{background:var(--sf);border-radius:var(--r);margin:0 13px 8px;padding:11px 14px;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.ins-nom{font-size:12px;font-weight:700;color:var(--tx);flex:1;min-width:0;}
+.ins-uni{font-size:9px;color:var(--tx3);margin-top:2px;}
+.ins-inp-wrap{display:flex;align-items:center;gap:4px;flex-shrink:0;}
+.ins-inp{width:90px;padding:7px 9px;border:1.5px solid var(--br2);border-radius:var(--rs);font-size:14px;font-family:'Montserrat',sans-serif;color:var(--tx);text-align:right;outline:none;}
+.ins-inp:focus{border-color:var(--bordo);}
+.ins-unit{font-size:10px;color:var(--tx3);white-space:nowrap;}
 
 /* BOTONES */
 .btn-guardar{display:block;width:calc(100% - 26px);margin:4px 13px 90px;padding:14px;background:var(--bordo);color:#fff;border:none;border-radius:var(--r);font-family:'Montserrat',sans-serif;font-size:14px;font-weight:700;cursor:pointer;}
@@ -171,37 +177,23 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   </div>
 </div>
 
-<!-- Seguimiento real -->
-<div class="section-tit">Seguimiento real</div>
+<!-- Insumos -->
+<div class="section-tit">Gasto en insumos</div>
 <div class="seg-card">
-  <div class="seg-tit">💰 Ventas registradas en Stock</div>
-  <div class="seg-grid">
-    <div class="seg-box">
-      <div class="seg-lbl">Ingresos reales</div>
-      <div class="seg-val verde" id="seg-ing">—</div>
-      <div class="seg-sub" id="seg-ing-sub">paquetes con valor registrado</div>
-    </div>
-    <div class="seg-box">
-      <div class="seg-lbl">Paq. con valor</div>
-      <div class="seg-val" style="color:var(--tx2)" id="seg-paq-val">—</div>
-      <div class="seg-sub" id="seg-paq-tot">de — entregados en ciclo</div>
-    </div>
-  </div>
-</div>
-<div class="seg-card" style="margin-top:0">
-  <div class="seg-tit">🧪 Gasto en insumos (fito + fertil)</div>
   <div class="seg-grid">
     <div class="seg-box">
       <div class="seg-lbl">Total insumos</div>
       <div class="seg-val" style="color:var(--am)" id="seg-ins">—</div>
-      <div class="seg-sub" id="seg-ins-sub">aplicaciones con costo registrado</div>
+      <div class="seg-sub" id="seg-ins-sub">—</div>
     </div>
     <div class="seg-box">
       <div class="seg-lbl">Desglose</div>
-      <div style="font-size:10px;color:var(--tx3);margin-top:4px" id="seg-ins-det">—</div>
+      <div style="font-size:10px;color:var(--tx3);margin-top:4px;line-height:1.6" id="seg-ins-det">—</div>
     </div>
   </div>
 </div>
+<div class="section-tit" style="margin-top:4px">Precios de insumos</div>
+<div id="insumos-cfg-list"></div>
 
 <!-- Especies -->
 <div class="section-tit">Por especie</div>
@@ -294,6 +286,7 @@ function fbLogin(){
 // ncamas y dias: vienen de camas (auto) o manual
 let especies=[];
 let costoDia=0;
+let precioInsumos={};
 
 function clpFmt(n){
   if(isNaN(n)||n===null)return '—';
@@ -327,6 +320,7 @@ async function cargarDatos(){
     // Config guardada
     const cfg=rCfg||{};
     costoDia=cfg.costoDia||0;
+    precioInsumos=cfg.precioInsumos||{};
     document.getElementById('cfg-costo-dia').value=costoDia;
 
     // Paquetes entregados por especie (desde stock)
@@ -376,50 +370,103 @@ async function cargarDatos(){
 
     renderEspecies();
     recalcTodo();
-    renderSeguimientoReal(rStock, rFitoEvs, rEventos);
+    renderSeguimientoReal(rFitoEvs, rEventos);
     setSyncState('ok');
   }catch(e){
     setSyncState('off');
   }
 }
 
-function renderSeguimientoReal(rStock, rFitoEvs, rEventos){
-  // ── Ingresos reales (valor_neto de salidas entregadas en ciclo actual) ──
-  const movs=rStock?Object.values(rStock).filter(Boolean):[];
-  const lastReset={};
-  movs.forEach(m=>{
-    if(m.tipo==='reset'&&(!lastReset[m.flor]||m.ts>lastReset[m.flor]))lastReset[m.flor]=m.ts;
-  });
-  let ingReal=0, paqConValor=0, paqTotalEntregados=0;
-  movs.forEach(m=>{
-    if(m.tipo!=='salida'||!m.entregada)return;
-    const cutoff=lastReset[m.flor]||0;
-    if(m.ts<=cutoff)return;
-    paqTotalEntregados+=m.cant;
-    if(m.valor_neto){ingReal+=m.valor_neto;paqConValor+=m.cant;}
-  });
+let _fitoEvs=[], _fertEvs=[];
 
-  // ── Gasto en insumos ──
-  const fitoEvs=rFitoEvs?(Array.isArray(rFitoEvs)?rFitoEvs:Object.values(rFitoEvs).filter(Boolean)):[];
-  const fertEvs=rEventos?(Array.isArray(rEventos)?rEventos:Object.values(rEventos).filter(Boolean)).filter(e=>e&&e.tipo==='fertilizacion'):[];
+function renderSeguimientoReal(rFitoEvs, rEventos){
+  _fitoEvs=rFitoEvs?(Array.isArray(rFitoEvs)?rFitoEvs:Object.values(rFitoEvs).filter(Boolean)):[];
+  _fertEvs=rEventos?(Array.isArray(rEventos)?rEventos:Object.values(rEventos).filter(Boolean)).filter(e=>e&&e.tipo==='fertilizacion'):[];
+  renderInsumosConfig();
+  recalcInsumos();
+}
+
+function recalcInsumos(){
   let gastoFito=0, aplsFito=0;
-  fitoEvs.forEach(e=>{if(e.costo_total){gastoFito+=e.costo_total;aplsFito++;}});
+  _fitoEvs.forEach(ev=>{
+    let costo=0;
+    (ev.prods||[]).forEach(p=>{
+      const qty=parseFloat(p.qty)||0;
+      const pu=precioInsumos[p.nom]||0;
+      costo+=qty*pu;
+    });
+    if(costo>0){gastoFito+=costo;aplsFito++;}
+  });
   let gastoFert=0, aplsFert=0;
-  fertEvs.forEach(e=>{if(e.costo_total){gastoFert+=e.costo_total;aplsFert++;}});
+  _fertEvs.forEach(ev=>{
+    let costo=0;
+    if(ev.prods&&ev.prods.length){
+      ev.prods.forEach(p=>{
+        const amt=+(p.amt||0);
+        const pu=precioInsumos[p.nom]||0;
+        costo+=amt*pu;
+      });
+    } else {
+      const L=+(ev.litros||0);
+      const pu=precioInsumos['_estanque']||0;
+      costo=L*pu;
+    }
+    if(costo>0){gastoFert+=costo;aplsFert++;}
+  });
   const gastoTotal=gastoFito+gastoFert;
-
-  // ── Render ──
-  document.getElementById('seg-ing').textContent=ingReal>0?clpFmt(ingReal):'—';
-  document.getElementById('seg-ing').className='seg-val '+(ingReal>0?'verde':'');
-  document.getElementById('seg-ing-sub').textContent=paqConValor>0?`${paqConValor} paq. con valor registrado`:'Sin registros aún';
-  document.getElementById('seg-paq-val').textContent=paqConValor>0?paqConValor:'—';
-  document.getElementById('seg-paq-tot').textContent=`de ${paqTotalEntregados} entregados en ciclo`;
-  document.getElementById('seg-ins').textContent=gastoTotal>0?clpFmt(gastoTotal):'—';
-  document.getElementById('seg-ins-sub').textContent=gastoTotal>0?`${aplsFito+aplsFert} aplicación${aplsFito+aplsFert!==1?'es':''} con costo`:'Agregá precios en Fito/Fertil';
+  document.getElementById('seg-ins').textContent=gastoTotal>0?clpFmt(Math.round(gastoTotal)):'—';
+  document.getElementById('seg-ins-sub').textContent=gastoTotal>0?`${aplsFito+aplsFert} aplicación${aplsFito+aplsFert!==1?'es':''}`:' Configurá precios abajo';
   const det=[];
-  if(gastoFito>0)det.push(`💊 Fito: ${clpFmt(gastoFito)}`);
-  if(gastoFert>0)det.push(`🌿 Fertil: ${clpFmt(gastoFert)}`);
-  document.getElementById('seg-ins-det').textContent=det.join(' · ')||'Sin datos aún';
+  if(gastoFito>0)det.push(`💊 Fito: ${clpFmt(Math.round(gastoFito))}`);
+  if(gastoFert>0)det.push(`🌿 Fertil: ${clpFmt(Math.round(gastoFert))}`);
+  document.getElementById('seg-ins-det').innerHTML=det.join('<br>')||'Sin datos aún';
+}
+
+function renderInsumosConfig(){
+  const el=document.getElementById('insumos-cfg-list');
+  // Recopilar productos únicos
+  const fitoProds={};
+  _fitoEvs.forEach(ev=>(ev.prods||[]).forEach(p=>{
+    if(p.nom&&!fitoProds[p.nom])fitoProds[p.nom]={nom:p.nom,uni:p.uni||'ml',tipo:'💊 Fito'};
+  }));
+  const fertProds={};
+  _fertEvs.forEach(ev=>{
+    if(ev.prods&&ev.prods.length){
+      ev.prods.forEach(p=>{if(p.nom&&!fertProds[p.nom])fertProds[p.nom]={nom:p.nom,uni:p.uni||'g',tipo:'🌿 Fert'};});
+    } else if(+(ev.litros||0)>0){
+      fertProds['_estanque']={nom:'_estanque',uni:'L',tipo:'🌿 Estanque',label:'Mix estanque'};
+    }
+  });
+  const todos=[...Object.values(fitoProds),...Object.values(fertProds)];
+  if(!todos.length){
+    el.innerHTML='<div style="padding:4px 13px 12px;font-size:12px;color:var(--tx3)">Sin aplicaciones registradas aún.</div>';
+    return;
+  }
+  el.innerHTML=todos.map(p=>{
+    const key=p.nom;
+    const label=p.label||p.nom;
+    const pu=precioInsumos[key]||'';
+    const safeName=key.replace(/['"]/g,'_');
+    return `<div class="ins-item">
+      <div>
+        <div class="ins-nom">${label}</div>
+        <div class="ins-uni">${p.tipo} · por ${p.uni}</div>
+      </div>
+      <div class="ins-inp-wrap">
+        <span class="ins-unit">$</span>
+        <input class="ins-inp" type="number" inputmode="numeric" value="${pu}" placeholder="0"
+          oninput="updatePrecioInsumo('${safeName}','${key}',this.value)">
+        <span class="ins-unit">/${p.uni}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updatePrecioInsumo(safeName, nom, val){
+  const v=parseFloat(val)||0;
+  if(v>0)precioInsumos[nom]=v;
+  else delete precioInsumos[nom];
+  recalcInsumos();
 }
 
 function computeEntregadas(movData){
@@ -590,7 +637,7 @@ async function guardarTodo(){
     });
     await fetch(`${FB_BASE}/rentab.json?auth=${tok}`,{
       method:'PUT',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({costoDia,especies:cfgEsp})
+      body:JSON.stringify({costoDia,especies:cfgEsp,precioInsumos})
     });
     showToast('Guardado ✓');
   }catch(e){showToast('Error al guardar. Reintentá.');}
