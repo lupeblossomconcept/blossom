@@ -177,20 +177,22 @@ body{font-family:'Montserrat',sans-serif;background:var(--gris);color:var(--tx);
   </div>
 </div>
 
-<!-- Insumos -->
-<div class="section-tit">Gasto en insumos</div>
+<!-- Seguimiento real -->
+<div class="section-tit">Seguimiento real</div>
 <div class="seg-card">
   <div class="seg-grid">
     <div class="seg-box">
-      <div class="seg-lbl">Total insumos</div>
+      <div class="seg-lbl">Ingresos reales</div>
+      <div class="seg-val verde" id="seg-ing">—</div>
+      <div class="seg-sub" id="seg-ing-sub">—</div>
+    </div>
+    <div class="seg-box">
+      <div class="seg-lbl">Gasto insumos</div>
       <div class="seg-val" style="color:var(--am)" id="seg-ins">—</div>
       <div class="seg-sub" id="seg-ins-sub">—</div>
     </div>
-    <div class="seg-box">
-      <div class="seg-lbl">Desglose</div>
-      <div style="font-size:10px;color:var(--tx3);margin-top:4px;line-height:1.6" id="seg-ins-det">—</div>
-    </div>
   </div>
+  <div style="margin-top:8px;font-size:10px;color:var(--tx3);line-height:1.6" id="seg-ins-det"></div>
 </div>
 <div class="section-tit" style="margin-top:4px">Precios de insumos</div>
 <div id="insumos-cfg-list"></div>
@@ -370,18 +372,31 @@ async function cargarDatos(){
 
     renderEspecies();
     recalcTodo();
-    renderSeguimientoReal(rFitoEvs, rEventos);
+    renderSeguimientoReal(rStock, rFitoEvs, rEventos);
     setSyncState('ok');
   }catch(e){
     setSyncState('off');
   }
 }
 
-let _fitoEvs=[], _fertEvs=[];
+let _fitoEvs=[], _fertEvs=[], _rStock=null;
 
-function renderSeguimientoReal(rFitoEvs, rEventos){
+function renderSeguimientoReal(rStock, rFitoEvs, rEventos){
+  _rStock=rStock;
   _fitoEvs=rFitoEvs?(Array.isArray(rFitoEvs)?rFitoEvs:Object.values(rFitoEvs).filter(Boolean)):[];
   _fertEvs=rEventos?(Array.isArray(rEventos)?rEventos:Object.values(rEventos).filter(Boolean)).filter(e=>e&&e.tipo==='fertilizacion'):[];
+  // Ingresos reales desde valor_neto de entregas
+  const movs=rStock?Object.values(rStock).filter(Boolean):[];
+  const lastReset={};
+  movs.forEach(m=>{if(m.tipo==='reset'&&(!lastReset[m.flor]||m.ts>lastReset[m.flor]))lastReset[m.flor]=m.ts;});
+  let ingReal=0, paqConValor=0;
+  movs.forEach(m=>{
+    if(m.tipo!=='salida'||!m.entregada)return;
+    if(m.ts<=(lastReset[m.flor]||0))return;
+    if(m.valor_neto){ingReal+=m.valor_neto;paqConValor+=m.cant;}
+  });
+  document.getElementById('seg-ing').textContent=ingReal>0?clpFmt(ingReal):'—';
+  document.getElementById('seg-ing-sub').textContent=paqConValor>0?`${paqConValor} paq. con valor`:'Ingresá precio al registrar salida';
   renderInsumosConfig();
   recalcInsumos();
 }
